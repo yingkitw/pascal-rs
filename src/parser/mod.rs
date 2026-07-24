@@ -173,9 +173,9 @@ impl<'a> Parser<'a> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_parse_basic_program() {
-        let source = r#"
+#[test]
+fn test_parse_basic_program() {
+    let source = r#"
 program Test;
 var
   x: integer;
@@ -184,10 +184,26 @@ begin
 end.
 "#;
 
-        let mut parser = Parser::new(source);
-        let result = parser.parse_program();
-        assert!(result.is_ok());
-    }
+    let mut parser = Parser::new(source);
+    let result = parser.parse_program();
+    assert!(result.is_ok());
+}
+
+#[test]
+fn test_parse_writeln_in_block() {
+    // Direct test: parse a program whose only statement is
+    // `writeln(1+2);` and confirm the AST has exactly one statement.
+    let source = "program ReplExpr;\nbegin\n  writeln(1+2);\nend.";
+    let mut parser = Parser::new(source);
+    let program = parser.parse_program().expect("parse should succeed");
+    assert_eq!(
+        program.block.statements.len(),
+        1,
+        "expected 1 statement, got {}: {:?}",
+        program.block.statements.len(),
+        program.block.statements
+    );
+}
 
     #[test]
     fn test_parse_with_expressions() {

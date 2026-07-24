@@ -60,9 +60,10 @@ pub fn run_repl(verbose: bool) -> anyhow::Result<()> {
 
         history.push(trimmed.to_string());
 
-        match parse_statement(trimmed) {
-            Ok(stmt) => {
-                statements.push(stmt);
+        let parsed = parse_statement(trimmed).or_else(|_| parse_as_expression(trimmed));
+        match parsed {
+            Ok(parsed_line) => {
+                statements.push(parsed_line);
                 let program = build_repl_program(&statements);
                 let mut interp = Interpreter::new(verbose);
                 match interp.run_program(&program) {
@@ -110,6 +111,27 @@ fn parse_statement(source: &str) -> Result<Statement, String> {
         .ok_or_else(|| "Empty statement".to_string())
 }
 
+/// Try to parse `source` as a bare expression and wrap it in
+/// `writeln(<expr>);` so a one-line REPL input like `1+2` evaluates
+/// and prints the result. Parses the wrapped form directly with the
+/// Parser (does NOT call parse_statement, which would double-wrap).
+fn parse_as_expression(source: &str) -> Result<Statement, String> {
+    let wrapped = format!(
+        "program ReplExpr;\nbegin\n  writeln({});\nend.",
+        source.trim_end_matches(';')
+    );
+    let mut parser = crate::parser::Parser::new(&wrapped);
+    let program = parser
+        .parse_program()
+        .map_err(|e| format!("{}", e))?;
+    program
+        .block
+        .statements
+        .into_iter()
+        .next()
+        .ok_or_else(|| "Empty statement".to_string())
+}
+
 fn print_help(out: &mut impl Write) -> io::Result<()> {
     writeln!(out, "Commands:")?;
     writeln!(out, "  :quit, :q     Exit the REPL")?;
@@ -129,6 +151,28 @@ mod tests {
     #[test]
     fn test_parse_writeln_statement() {
         let stmt = parse_statement("writeln(42)").unwrap();
+        assert!(matches!(stmt, Statement::ProcedureCall { .. }));
+    }
+
+    #[test]
+    fn test_parse_bare_expression() {
+        // `1+2` is not a valid Pascal statement, so parse_statement fails.
+        // parse_as_expression should rescue it by wrapping in writeln().
+        assert!(parse_statement("1+2").is_err());
+
+        let stmt = parse_as_expression("1+2").expect("bare expression should parse");
+        match stmt {
+            Statement::ProcedureCall { name, arguments } => {
+                assert_eq!(name, "writeln");
+                assert_eq!(arguments.len(), 1);
+            }
+            other => panic!("expected ProcedureCall, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn test_parse_bare_string_literal() {
+        let stmt = parse_as_expression("'hello'").expect("string literal should parse");
         assert!(matches!(stmt, Statement::ProcedureCall { .. }));
     }
 }
