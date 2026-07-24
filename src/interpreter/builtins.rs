@@ -368,15 +368,19 @@ impl Builtins {
     // Array function implementations
     fn low(args: &[Value]) -> Result<Value> {
         match &args[0] {
-            Value::Array { elements: _arr, .. } => Ok(Value::Integer(0)), // Pascal arrays are 1-based, but we return 0 for low
-            _ => Err(anyhow::anyhow!("low: array expected")),
+            Value::Array { lower_bound, .. } => Ok(Value::Integer(*lower_bound)),
+            Value::String(_) => Ok(Value::Integer(1)), // Pascal strings are 1-indexed
+            _ => Err(anyhow::anyhow!("low: array or string expected")),
         }
     }
 
     fn high(args: &[Value]) -> Result<Value> {
-        match args[0] {
-            Value::Array { elements: ref arr, .. } => Ok(Value::Integer((arr.len() - 1) as i64)),
-            _ => Err(anyhow::anyhow!("high: array expected")),
+        match &args[0] {
+            Value::Array { elements, lower_bound } => {
+                Ok(Value::Integer(lower_bound + elements.len() as i64 - 1))
+            }
+            Value::String(s) => Ok(Value::Integer(s.len() as i64)),
+            _ => Err(anyhow::anyhow!("high: array or string expected")),
         }
     }
 

@@ -501,3 +501,43 @@ fn test_builtin_setlength() {
     "#;
     assert!(execute_program(source).is_ok());
 }
+
+#[test]
+fn test_low_high_one_based_array() {
+    let source = r#"
+        program Test;
+        var
+            arr: array[1..3] of integer;
+            i, sum: integer;
+        begin
+            arr[1] := 10;
+            arr[2] := 20;
+            arr[3] := 30;
+            sum := 0;
+            for i := low(arr) to high(arr) do
+                sum := sum + arr[i];
+            writeln('low=', low(arr));
+            writeln('high=', high(arr));
+            writeln('length=', length(arr));
+            writeln('sum=', sum);
+        end.
+    "#;
+    assert!(execute_program(source).is_ok());
+}
+
+#[test]
+fn test_low_high_zero_based_array() {
+    let source = r#"
+        program Test;
+        var
+            arr: array[0..4] of integer;
+            i: integer;
+        begin
+            for i := low(arr) to high(arr) do
+                arr[i] := i * 100;
+            writeln('low=', low(arr));
+            writeln('high=', high(arr));
+        end.
+    "#;
+    assert!(execute_program(source).is_ok());
+}
