@@ -134,12 +134,28 @@ impl<'a> Parser<'a> {
                             break;
                         }
                     } else if self.check(Token::LeftBracket) {
-                        // Array/string indexing: arr[i] or s[i]
+                        // Array/string indexing: arr[i], arr[i, j, k], or s[i]
                         self.advance();
-                        let index = self.parse_expression()?;
+                        // Parse one or more comma-separated index expressions.
+                        // `arr[i]` and `arr[i, j]` are both accepted; the comma form
+                        // matches FPC/Delphi and is rewritten to nested __index__
+                        // calls at parse time, so the runtime is unchanged.
+                        let mut indices: Vec<Expr> = Vec::new();
+                        loop {
+                            let index = self.parse_expression()?;
+                            if let Some(idx_expr) = index {
+                                indices.push(idx_expr);
+                            }
+                            if self.check(Token::Comma) {
+                                self.advance();
+                            } else {
+                                break;
+                            }
+                        }
                         self.consume_or_skip(Token::RightBracket, &[Token::Semicolon, Token::End]);
-                        if let Some(idx_expr) = index {
-                            // Encode as FunctionCall "__index__(arr, i)"
+                        // Build nested __index__ calls from inside out:
+                        //   arr[i, j, k] → __index__(__index__(__index__(arr, i), j), k)
+                        for idx_expr in indices {
                             result = Expr::FunctionCall {
                                 name: "__index__".to_string(),
                                 arguments: vec![result, idx_expr],
@@ -376,5 +392,53 @@ mod tests {
         let mut parser = Parser::new(source);
         let expr = parser.parse_expression();
         assert!(expr.is_ok());
+    }
+
+    #[test]
+    fn test_parse_comma_index_three_args() {
+        // arr[i, j, k] should parse as nested __index__ calls (rvalue side).
+        let source = "arr[1, 2, 3]";
+        let mut parser = Parser::new(source);
+        let expr = parser.parse_expression().expect("parse").unwrap();
+        // Drill down: outermost should be __index__(__index__(__index__(arr, 1), 2), 3)
+        let outer = match expr {
+            Expr::FunctionCall { name, arguments } if name == "__index__" => arguments,
+            other => panic!("expected outer __index__, got {:?}", other),
+        };
+        assert_eq!(outer.len(), 2, "outer __index__ takes 2 args");
+        let mid = match &outer[0] {
+            Expr::FunctionCall { name, arguments } if name == "__index__" => arguments.clone(),
+            other => panic!("expected middle __index__, got {:?}", other),
+        };
+        assert_eq!(mid.len(), 2, "middle __index__ takes 2 args");
+        let inner = match &mid[0] {
+            Expr::FunctionCall { name, arguments } if name == "__index__" => arguments.clone(),
+            other => panic!("expected inner __index__, got {:?}", other),
+        };
+        assert_eq!(inner.len(), 2, "inner __index__ takes 2 args");
+        // Innermost should be the variable `arr`
+        match &inner[0] {
+            Expr::Variable(n) => assert_eq!(n, "arr"),
+            other => panic!("expected Variable(arr), got {:?}", other),
+        }
+        // The deepest leaf index should be `1`
+        match &inner[1] {
+            Expr::Literal(Literal::Integer(1)) => {}
+            other => panic!("expected Literal(Integer(1)), got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn test_parse_single_index_still_works() {
+        // Regression: single-index arr[i] must still parse.
+        let source = "arr[42]";
+        let mut parser = Parser::new(source);
+        let expr = parser.parse_expression().expect("parse").unwrap();
+        match expr {
+            Expr::FunctionCall { name, arguments } if name == "__index__" => {
+                assert_eq!(arguments.len(), 2);
+            }
+            other => panic!("expected __index__, got {:?}", other),
+        }
     }
 }

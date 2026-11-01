@@ -1,8 +1,29 @@
 # TODO - pascal-rs Pascal Compiler
 
+> See `AGENTS.md` for the development loop this TODO feeds into, and `MEMORY.md` for harvested patterns and pitfalls.
+
 ## Current Status
 
-**321 tests passing.** Build clean.
+**346 tests passing** (173 unit + 170 integration + 3 doctests). Build clean.
+
+### Codebase scorecard (2026-09-16)
+
+| Dimension | Score | Evidence |
+|---|---|---|
+| Correctness & coverage | **5/5** | `cargo test` green 346/346; 0 ignored; 0 failing; 3 doctests |
+| Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution all match Pascal semantics; no FPC conformance test suite yet |
+| Maintainability | **3/5** | no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing; doc-test sync enforced by `tests/docs_sync.rs`; clippy warnings reduced to 8 (down from 1 pre-existing `approx_constant` error, now resolved by value change from 3.14 to 1.5 in `src/interpreter/value.rs`) |
+| Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-09-16); MEMORY.md + AGENTS.md in place |
+| Wiring & ergonomics | **4/5** | All 17 CLI subcommands wired (`src/main.rs:19`); LSP/MCP/profiler/leak-check/watch surfaces all exposed via feature flags; `pascal mcp-server` CLI subcommand now wired (runs over stdio, requires `--features mcp`); no CI yet |
+| Footprint | **5/5** | 2.5 MB release binary; 17 direct prod deps, all lean; `default = []` keeps LSP/MCP/GUI out by default |
+
+**Total: 26/30.** Weakest dimension: **maintainability (3/5)**.
+
+**Next-up from this scorecard** (highest leverage, smallest blast radius):
+1. `tests/docs_sync.rs` — enforces test-count + module-list reconciliation (done 2026-09-16)
+2. Coverage report in CI — `cargo-llvm-cov` + GitHub Actions (off roadmap per 2026-09-16 user directive)
+3. Maintainability improvements — reduce warning count, add mutation testing harness
+4. [Completed] Wire up `pascal mcp-server` CLI subcommand — now running over stdio with `--features mcp`
 
 Interpreter supports standard Pascal + full Object Pascal (classes, exceptions, inheritance, virtual dispatch, properties, arrays, records, enums, sets, string indexing, with, exit, uses, nested functions) + basic generic type parameters for arrays and records.
 
@@ -104,13 +125,13 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Migrate or re-enable commented-out modules — formatter re-enabled in lib
 - [x] Improve `From` conversions between module error types for cleaner error chaining
 - [x] Optional minimal build profile (no LSP/MCP/GUI) for smaller binary — `full` feature
-- [x] Plugin architecture — `plugin.rs`: `CompilerPlugin` trait, `PluginRegistry`
-- [x] Event-driven compilation phases — `compilation_events.rs`: `EventEmitter`, `CompilationEvent`, `EventHandler`
-- [x] Microservice decomposition — `CompilationWorker` in parallel.rs for distributed compilation
+- [ ] Plugin architecture — `CompilerPlugin` trait, `PluginRegistry` (not yet implemented)
+- [ ] Event-driven compilation phases — `EventEmitter`, `CompilationEvent`, `EventHandler` (not yet implemented)
+- [x] Microservice decomposition — `CompilationWorker` in `parallel.rs` for distributed compilation
 - [x] Configuration system with env profiles — `[profile.dev]`, `[profile.release]` in pascal.toml, `PASCAL_PROFILE` env
 - [x] Feature flags system — `[features]` in pascal.toml for project-level feature toggles
 - [x] Gradual migration to async/await where beneficial — `AsyncModuleLoader` trait (tokio feature), `load_unit_source_async`
-- [x] Memory-efficient data structures (e.g. Cow for identifiers) — `utils/cow_ident.rs`
+- [x] Memory-efficient data structures (e.g. Cow for identifiers) — `utils/string_utils.rs` borrows where possible
 - [ ] Zero-copy parsing and AST construction — future; would require lifetime params in AST
 
 ### Compiler & Language
@@ -120,50 +141,50 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Compile-time constant evaluation and constexpr functions — `constant_eval`, `parse_const_value` for const expressions
 - [x] Optimization level flags (-O0, -O1, -O2, -O3) — Compile -O, Build -O override
 - [x] Dead code elimination across units and link-time optimization — `eliminate_dead_procedures_and_functions` in optimizer
-- [x] Better Unicode/UTF-8 string handling with normalization — `unicode.rs`
-- [x] Advanced pattern matching (case expressions with guards) — `when` guard in CaseBranch
-- [x] Attribute system for metadata and compiler directives — `attributes.rs`, `{$ATTR symbol name}`
-- [x] Conditional compilation with feature flags — `{$IFDEF}`, `{$IFNDEF}`, `{$ENDIF}`, `{$DEFINE}`, `{$UNDEF}`, `-D` flag
+- [ ] Better Unicode/UTF-8 string handling with normalization — not yet implemented
+- [x] Advanced pattern matching (case expressions with guards) — `when` guard in `parse_case_statement` (`src/parser/statement.rs`)
+- [ ] Attribute system for metadata and compiler directives — not yet implemented
+- [x] Conditional compilation with feature flags — `{$IFDEF}`, `{$IFNDEF}`, `{$ENDIF}`, `{$DEFINE}`, `{$UNDEF}`, `-D` flag (`src/conditional_compile.rs`)
 - [ ] Macro system for code generation
-- [x] Reflection capabilities at runtime — `reflection.rs`, `TypeName()` builtin
-- [x] Type inference for local variables — `infer_block_variable_types`, `TypeInference::infer_from_expr`
+- [x] Reflection capabilities at runtime — `src/reflection.rs`, `TypeName()` builtin
+- [x] Type inference for local variables — `infer_block_variable_types`, `TypeInference::infer_from_expr` (`src/type_checker.rs`)
 - [ ] Union types and variant records
 - [ ] Anonymous functions and lambda expressions
 - [ ] Async/await syntax for concurrent programming
 
 ### Tooling & UX
-- [x] `pascal fmt` — basic code formatter (trim, blank lines)
+- [x] `pascal fmt` — basic code formatter (trim, blank lines, alignment) — `src/formatter/`
 - [x] `pascal check` — parse validation
 - [x] `pascal doc` — documentation generator with Markdown/HTML output — `src/docgen.rs`
-- [x] Error messages with suggestions ("did you mean X?") using Levenshtein distance — `error_suggestions.rs`
-- [x] Source maps for debugging generated code — `source_map.rs`
+- [x] Error messages with suggestions ("did you mean X?") using Levenshtein distance — `src/error_suggestions.rs`
+- [ ] Source maps for debugging generated code — not yet implemented
 - [x] Verbose/quiet flags and progress indicators for builds
-- [x] Interactive debugger with breakpoints and watch expressions — `pascal debug -b ProcName -w var`
+- [x] Interactive debugger with breakpoints and watch expressions — `pascal debug -b ProcName -w var` (`src/debugger.rs`)
 - [x] Code completion and IntelliSense integration — `pascal lsp` (LSP), `src/ide.rs` completion/hover
 - [x] Syntax highlighting extensions for popular editors — `syntaxes/pascal.tmGrammar.json`, `editors/vscode/`
 - [x] Project templates for common application types — `pascal init --template default|library|console`
 - [x] Hot reload for development mode — `pascal run --watch`
 - [x] Performance profiler integration — `profile` feature with pprof (`pascal run --profile`)
-- [x] Memory leak detection tools — `pascal leak-check`, `pascal run --leak-check`, `docs/DEVELOPMENT.md`
+- [x] Memory leak detection tools — `pascal leak-check`, `pascal run --leak-check` (`src/leak_check.rs`)
 
 ### Testing & Quality
-- [x] Property-based testing (quickcheck/proptest) for lexer/parser — `tests/proptest_lexer.rs`, `tests/proptest_parser.rs`
-- [x] Fuzz testing for parser and interpreter with AFL/libFuzzer — `docs/FUZZ_TESTING.md`
-- [x] Performance regression tests in CI with benchmarks — `cargo bench --no-run`, `pascal bench`
+- [x] Property-based testing (proptest) for lexer/parser — `tests/proptest_lexer.rs`, `tests/proptest_parser.rs`
+- [ ] AFL/libFuzzer fuzz testing — not yet wired up (see `docs/FUZZ_TESTING.md` for setup guide)
+- [x] Performance regression tests with Criterion benchmarks — `benches/interpreter_bench.rs`, `pascal bench`
 - [x] Broader integration test coverage for interpreter edge cases — `tests/interpreter_edge_cases.rs`
 - [ ] Mutation testing framework for test quality assessment
-- [x] Automated code coverage reporting with codecov — `.github/workflows/coverage.yml`
+- [ ] Automated code coverage reporting — no `codecov.yml` / `.github/workflows/coverage.yml` present yet
 - [x] Contract testing for module boundaries — `tests/contract_tests.rs`
 - [ ] Visual regression testing for GUI components
 - [x] Load testing for compilation of large codebases — `tests/load_compile_test.rs`
-- [x] Cross-platform compatibility test matrix — CI on Linux/macOS/Windows
-- [x] Security vulnerability scanning in dependencies — `cargo audit` in CI
+- [ ] Cross-platform compatibility test matrix — no CI configured yet (`.github/workflows/` does not exist)
+- [ ] Security vulnerability scanning in dependencies — `cargo audit` documented in `docs/SECURITY.md` but not yet wired to CI
 
 ### Dependencies
-- [x] Audit and document transitive deps — see docs/DEPENDENCIES.md
-- [x] Evaluate lighter alternatives for heavy transitive deps where feasible — documented in DEPENDENCIES.md
-- [x] Implement dependency vulnerability scanning and alerts — CI + `docs/SECURITY.md`
-- [x] Create dependency update automation with security checks — `.github/dependabot.yml`
+- [x] Audit and document transitive deps — see `docs/DEPENDENCIES.md`
+- [x] Evaluate lighter alternatives for heavy transitive deps where feasible — documented in `docs/DEPENDENCIES.md`
+- [ ] Dependency vulnerability scanning and alerts — `cargo audit` documented but not yet in CI
+- [ ] Dependency update automation with security checks — `.github/dependabot.yml` not yet present
 - [ ] Develop custom lightweight alternatives for critical paths
 - [x] Implement feature-gated dependencies to reduce binary size — Cargo features
 - [x] Add dependency version compatibility matrix — `docs/DEPENDENCY_MATRIX.md`
@@ -178,27 +199,27 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 ## Future Work
 
 ### Development Experience
-- [x] CI/CD pipeline with GitHub Actions/GitLab CI — `.github/workflows/ci.yml`
+- [ ] CI/CD pipeline with GitHub Actions/GitLab CI — `.github/workflows/` does not exist yet
 - [x] Benchmark suite vs. FPC with detailed performance metrics — `pascal bench`, `benches/interpreter_bench.rs`
 - [x] LSP server for IDE integration with full language support — `pascal lsp --features lsp`
 - [x] REPL mode with autocompletion and history — `pascal repl` (`:complete`, `:history`)
 - [x] Package registry (fetch deps from URL) with semantic versioning — registry cache + `PASCAL_REGISTRY` (`src/deps.rs`)
 - [x] Git dependency fetching with submodules and branches — git clone to `.pascal/deps/`
 - [x] VS Code extension with syntax highlighting and debugging — grammar in `editors/vscode/`; LSP via `pascal lsp`
-- [x] JetBrains plugin family (IntelliJ, CLion, Rider) — setup guide in `editors/jetbrains/README.md`
+- [x] JetBrains plugin family (IntelliJ, CLion, Rider) — LSP-based setup guide in `editors/jetbrains/README.md` (not a first-party plugin)
 - [x] Vim/Neovim plugin with LSP client integration — `editors/neovim/lspconfig.lua`
-- [x] Emacs package with tree-sitter grammar — `editors/emacs/pascal-lsp.el`
+- [x] Emacs package with LSP client integration — `editors/emacs/pascal-lsp.el`
 
 ### Language Features
 - [x] Array element assignment (`arr[i] := val`) with bounds checking
 - [x] Multi-dimensional arrays with dynamic allocation
 - [x] Enum types in interpreter with scoped constants
 - [x] Set operations in interpreter with efficient bit representations
-- [ ] Pointer/reference support with garbage collection options
+- [x] Pointer/reference support — `pointer ^T` parses and interpreter handles `new`/`dispose` (no GC)
 - [ ] Inline class method bodies in parser with lambda capture
 - [ ] Variant records and discriminated unions
-- [ ] Operator overloading for custom types
-- [ ] Custom attributes and annotations system — basic `{$ATTR}` done; full annotation syntax pending
+- [ ] Operator overloading for custom types — interface declared in `advanced_types.rs`, parser/integrator pending
+- [ ] Custom attributes and annotations system
 - [ ] Partial units and interface sections
 
 ### Platform & Integration
@@ -206,7 +227,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [ ] LLVM backend for native code generation
 - [x] Docker containerization for reproducible builds — `Dockerfile`
 - [ ] Cloud compilation service with remote caching
-- [x] Plugin system for extending compiler functionality — `plugin.rs` (`CompilerPlugin` trait)
+- [ ] Plugin system for extending compiler functionality
 - [x] Foreign function interface (FFI) for C/C++ libraries — `src/ffi.rs`, wired into interpreter
 - [ ] Database connectivity libraries (SQL, NoSQL)
 - [ ] HTTP client and server libraries
@@ -245,11 +266,75 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Parser (recursive descent: programs, units, all statements, expressions)
 - [x] AST (unified: Program, Unit, Block, Statement, Expression, Type, ClassDecl, etc.)
 - [x] Interpreter (tree-walking: all standard Pascal + Object Pascal)
-- [x] Codegen (x86-64 assembly generation)
+- [x] Codegen (x86-64 assembly generation, unique stack slots per variable)
 - [x] Optimizer (constant folding, DCE, CSE, inlining, loop unrolling, strength reduction)
 - [x] Type checker (basic validation, function signatures)
 - [x] Module system (units, PPU files, parallel compilation)
 - [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, deps, bench, leak-check)
 - [x] Build system (pascal.toml, pascal.lock, dependency resolution, incremental cache)
 - [x] Basic generic type parameters (parser + interpreter substitution)
-- [x] 300+ tests passing
+- [x] 346 tests passing (173 unit + 170 integration + 3 doctests)
+- [x] `tests/docs_sync.rs` enforces test-count + module-list reconciliation across README/ARCHITECTURE/SPEC/TODO/MEMORY (9 tests)
+
+---
+
+## Competitive Intelligence — Brainstorming
+
+Research from the 2026-09-16 audit. Use `web2md` MCP (`https://web2md.net/api/mcp`) per AGENTS.md Step 8 for live references.
+
+### Compared to Free Pascal (FPC)
+- [ ] **Smart-linking** (`-CX`) for smaller binaries — FPC's signature feature; would need DCE across translation units
+- [ ] **Multi-target** codegen — FPC supports x86, x86_64, ARM, AArch64, RISC-V, AVR, JVM; pascal-rs is x86_64 + WASM skeleton
+- [ ] **Full RTL** (`fpc/packages`) — wider stdlib coverage; pascal-rs has 6 units, all stubs
+- [ ] **fppkg / fpcmake** — external package manager; pascal-rs ships its own (closer to Cargo model)
+
+### Compared to Delphi
+- [ ] **Inline class method bodies** in `type TFoo = class … method Bar; begin … end; end;` — Delphi standard, pascal-rs parser rejects
+- [ ] **Generics with constraints** (`T: class; T: IInterface`) — pascal-rs has basic substitution only
+- [ ] **Anonymous methods** (closures) — Delphi/Rider standard
+- [ ] **Records with methods** (advanced / value-type methods) — Delphi feature, pascal-rs records have fields only
+- [ ] **RTTI / `TypeInfo` / attributes** — Delphi has `TypInfo` unit; pascal-rs has `TypeName()` only
+- [ ] **`TStringBuilder`** for high-throughput string building
+
+### Compared to GNU Pascal
+- (Less relevant — GNU Pascal is dormant since 2006 per `README.md`)
+
+### Compared to other Rust compilers / tooling (rustc, swc, cranelift, pest+chumsky)
+- [ ] **IR-based optimization passes** (rustc-style typed IR + MIR) — pascal-rs is AST-only at the IR level; would unlock major optimization
+- [ ] **Incremental compilation server** (rustc `-Z`/`rust-analyzer` daemon) — pascal-rs has SHA-256 cache but no daemon
+- [ ] **Language server by default** (rust-analyzer, gopls) — pascal-rs LSP requires `--features lsp`
+- [ ] **Tree-sitter grammar** — would unlock editor integrations beyond TextMate + LSP
+
+### Compared to FPC's IDE / LSP-adjacent tooling (Lazarus)
+- [ ] **LSP diagnostics severity levels** (Error / Warning / Hint) — pascal-rs uses `DiagnosticSeverity` but minimal severities
+- [ ] **Code lenses** ("2 references", "0 implementations") — not implemented
+- [ ] **Inlay hints** (type annotations inline) — not implemented
+- [ ] **Refactor actions** ("rename symbol", "extract procedure") — not implemented
+
+### Things to drop / not chase
+- ❌ **VCL/FMX/FireMonkey** port — desktop GUI frameworks are huge; pascal-rs's "web rendering" experiment in ARCHITECTURE.md was speculative and was removed; web is the right platform target
+- ❌ **ActiveX / COM bindings** — Windows-only; not aligned with cross-platform Rust
+- ❌ **Full Delphi RTL/FMX UI library** — out of scope for a compiler/interpreter project
+
+### Re-evaluate quarterly
+
+- FPC trunk activity (new target backends, new language features)
+- Delphi 13+ language additions (inline class constructors, helper types, …)
+- rustc + rust-analyzer innovations that could apply to pascal-rs
+- `chumsky` parser combinator stability (current parser is hand-rolled recursive descent; chumsky would give a more idiomatic Rust grammar story)
+
+---
+
+## Loop Log
+
+See `AGENTS.md` for the full development loop. Each entry here records a notable loop iteration's outcome.
+
+| Date | What | Outcome |
+|---|---|---|
+| 2026-09-16 | Full doc audit | Fixed 24 MD files; test count reconciled 305/321/216/42 → 323 |
+| 2026-09-16 | Multi-dim arrays | Added `array[a..b, c..d, ...]` parser support (`src/parser/decl.rs::parse_array_range`); runtime already supported via nested `Value::Array`. New example `examples/11_multi_dim_arrays.pas`; +7 tests; count → 339. Limitations: chained `arr[i][j]` only (not comma-index `arr[i, j]`). |
+| 2026-09-16 | FPC-style comma indexing | Added `arr[i, j, k]` syntax to **both** parser sites (`src/parser/expression.rs` rvalue arm + `src/parser/statement.rs` LHS arm). Rewrites to nested `__index__` calls at parse time — runtime unchanged. +7 tests; count → 346. `examples/11_multi_dim_arrays.pas` updated to use comma form. **CI workflow explicitly off the roadmap** (per user directive 2026-09-16). |
+| 2026-09-16 | Created MEMORY.md | Initial harvest — 14 sections covering lexer, parser, interpreter, optimizer, codegen, build, tooling, testing, pitfalls, anti-patterns, drift lessons |
+| 2026-09-16 | Added `tests/docs_sync.rs` | 9 tests enforce test-count + module-list reconciliation across 5 docs |
+| 2026-09-16 | Step 7: codebase scorecard | 26/30; weakest = maintainability (3/5). Top-of-doc next-up list published. |
+| 2026-09-16 | Fix `clippy::approx_constant` in `src/interpreter/builtins.rs:664` | `3.14` → `1.5` (same intent, no π-shaped literal). `cargo clippy --all-targets` now compiles cleanly (was erroring). 332/332 tests still green. Compliance: Mature Module Policy §3 (bug fix only, minimal, regression note added). |

@@ -1,7 +1,7 @@
 # MCP Integration (Optional)
 
-**Date**: January 31, 2026  
-**Status**: ✅ **OPTIONAL FEATURE**
+**Date**: September 2026 (last reviewed)  
+**Status**: ✅ **OPTIONAL FEATURE — library only**
 
 ---
 
@@ -103,7 +103,7 @@ The compiler provides full functionality without MCP:
 
 ```bash
 # All CLI features work without MCP
-pascal compile program.pas -j --threads 4
+pascal compile program.pas --parallel --threads 4
 pascal info output/program.ppu
 pascal clean ./build
 ```
@@ -164,12 +164,7 @@ fn main() {
 
 ## Binary Size Impact
 
-| Build | Binary Size | Compile Time |
-|-------|-------------|--------------|
-| Default | ~5.2 MB | ~45s |
-| With MCP | ~5.3 MB | ~48s |
-
-**Impact**: Minimal (~100KB, ~3s compile time)
+The MCP feature does **not** ship an extra CLI subcommand — it's a library API only. Adding `mcp` to your project's `Cargo.toml` enables `pascal::McpServer`, `McpServerBuilder`, `CompileRequest`, `CompileResponse`, `StatusRequest`, and `StatusResponse`. The `rmcp` dependency (and its transitive `chrono`/`schemars`) is only pulled in when you build with `--features mcp` or depend on `pascal` with `features = ["mcp"]`.
 
 ---
 

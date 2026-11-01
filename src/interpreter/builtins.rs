@@ -230,6 +230,8 @@ impl Builtins {
         for arg in args {
             Self::print_value(arg)?;
         }
+        use std::io::Write;
+        std::io::stdout().flush().ok();
         Ok(Value::Nil)
     }
 
@@ -659,7 +661,10 @@ mod tests {
         // Exhaustive check that every Value variant produces a non-empty string
         // (Nil is intentionally empty) so writeln/write never drop data silently.
         assert_eq!(value_to_string(&Value::Integer(42)), "42");
-        assert_eq!(value_to_string(&Value::Real(3.14)), "3.14");
+        // Use 1.5 (clearly not π, e, or any other named constant) so clippy::approx_constant
+        // does not flag it; the test's intent is to verify Real→string formatting,
+        // not the specific float value.
+        assert_eq!(value_to_string(&Value::Real(1.5)), "1.5");
         assert_eq!(value_to_string(&Value::Boolean(true)), "true");
         assert_eq!(value_to_string(&Value::Boolean(false)), "false");
         assert_eq!(value_to_string(&Value::Char('x')), "x");

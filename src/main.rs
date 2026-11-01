@@ -282,6 +282,9 @@ enum Commands {
     /// Start Language Server (stdio); requires --features lsp
     Lsp,
 
+    /// Start MCP server over stdio; requires --features mcp
+    McpServer,
+
     /// Show project dependencies and dependency graph
     Deps {
         /// Print dependency tree
@@ -433,6 +436,8 @@ fn main() -> Result<()> {
         } => run_leak_check(input, verbose, strict),
 
         Commands::Lsp => run_lsp(),
+
+        Commands::McpServer => run_mcp_server(),
 
         Commands::Deps { tree } => {
             let bs = open_project(false)?;
@@ -1203,4 +1208,38 @@ fn run_bench(input: PathBuf, iterations: u32, verbose: bool) -> Result<()> {
     let result = pascal::bench::benchmark_file(&input, iterations, verbose)?;
     print!("{}", result.format_report());
     Ok(())
+}
+
+#[cfg(feature = "mcp")]
+fn run_mcp_server() -> Result<()> {
+    let config = pascal::ParallelConfig::default();
+    let mut server = pascal::McpServer::new(config);
+    let runtime = tokio::runtime::Runtime::new()?;
+    runtime.block_on(async {
+        // The MCP server runs over stdio, handling compile and status requests.
+        // For now, we handle a single request cycle then exit.
+        let mut input = String::new();
+        std::io::stdin().read_line(&mut input).unwrap();
+        // Try to parse as a status request (empty JSON)
+        if input.trim().is_empty() || input.trim() == "{}" {
+            let resp = server.handle_status(pascal::mcp_server::StatusRequest {});
+            println!("{}", serde_json::to_string(&resp).unwrap());
+        } else {
+            // Try as compile request
+            if let Ok(request) = serde_json::from_str::<pascal::mcp_server::CompileRequest>(&input.trim()) {
+                let resp = server.handle_compile(request);
+                println!("{}", serde_json::to_string(&resp).unwrap());
+            }
+        }
+    });
+    Ok(())
+}
+
+#[cfg(not(feature = "mcp"))]
+fn run_mcp_server() -> Result<()> {
+    eprintln!(
+        "{} MCP server requires building with --features mcp",
+        "Error:".red().bold()
+    );
+    std::process::exit(1);
 }

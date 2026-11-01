@@ -2,6 +2,8 @@
 
 pascal-rs implements standard Pascal and Object Pascal features in the interpreter.
 
+This document is a high-level summary. For the authoritative status of every language feature (Parser ✅ / Interpreter ✅ / Codegen ✅), see [SPEC.md](../SPEC.md).
+
 ## Program structure
 
 ```pascal
@@ -22,22 +24,41 @@ end.
 
 | Type | Notes |
 |------|-------|
-| integer, real, boolean, char, string | Built-in |
-| array, record, set, enum | Supported in interpreter |
-| class | Single inheritance, virtual/override |
+| `integer`, `real`, `boolean`, `char`, `string` | Built-in primitives |
+| `array`, `record`, `set`, `enum` | Supported in interpreter |
+| `pointer ^T` | Parsed; `new`/`dispose` work in interpreter |
+| `class` | Single inheritance, `virtual`/`override`, `is`/`as`, properties |
 
 ## Statements
 
-`if`, `while`, `for`, `repeat`, `case` (with `when` guards), `with`, `try/except/finally`, `raise`, `exit`.
+`if`, `while`, `for`, `repeat`, `case` (with `when` guards), `with`, `try/except/finally`, `raise`, `exit`, `break`.
+
+## Expressions
+
+Arithmetic (`+ - * / div mod`), comparison (`= <> < > <= >=`), logical (`and or not xor`), bitwise (`shl shr`), string concat (`+`), array/string indexing (1-indexed), function calls, `inherited`, `is`, `as`.
 
 ## Object Pascal
 
 - Classes, constructors, destructors
+- Single inheritance with method merging
 - `inherited`, `is`, `as`
-- Properties (read/write infrastructure)
+- Properties (`read`/`write` infrastructure)
+- Visibility: `private`, `protected`, `public`, `published` (parsed, not all enforced)
+
+## Declarations
+
+- `program`, `unit` (interface/implementation)
+- `const`, `type`, `var`, `function`, `procedure`
+- Nested functions/procedures
 
 ## Directives
 
 Conditional compilation: `{$IFDEF}`, `{$IFNDEF}`, `{$DEFINE}`, `{$UNDEF}`, `{$ENDIF}`.
 
-See `examples/` for runnable programs.
+Generics (basic): `type TList<T> = array of T;` with explicit instantiation `TList<Integer>`.
+
+## See also
+
+- `examples/` for runnable programs (01_basics through 10_comprehensive)
+- `SPEC.md` for the full feature status matrix
+- `MEMORY.md` for parser/interpreter implementation notes

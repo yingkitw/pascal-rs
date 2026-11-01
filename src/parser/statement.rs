@@ -70,11 +70,23 @@ impl<'a> Parser<'a> {
                     break;
                 }
             } else if self.check(Token::LeftBracket) {
-                // Array/string indexing in assignment target: arr[i]
+                // Array/string indexing in assignment target: arr[i] or arr[i, j, k]
+                // (comma form rewrites to nested __index__ calls — matches parser/expression.rs).
                 self.advance();
-                let index = self.parse_expression()?;
+                let mut indices = Vec::new();
+                loop {
+                    let index = self.parse_expression()?;
+                    if let Some(idx_expr) = index {
+                        indices.push(idx_expr);
+                    }
+                    if self.check(Token::Comma) {
+                        self.advance();
+                    } else {
+                        break;
+                    }
+                }
                 self.consume_or_skip(Token::RightBracket, &[Token::Semicolon, Token::End]);
-                if let Some(idx_expr) = index {
+                for idx_expr in indices {
                     target_expr = Expr::FunctionCall {
                         name: "__index__".to_string(),
                         arguments: vec![target_expr, idx_expr],
@@ -494,6 +506,7 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ast::Literal;
 
     #[test]
     fn test_parse_assignment() {
@@ -517,5 +530,35 @@ mod tests {
         let mut parser = Parser::new(source);
         let stmts = parser.parse_compound_statement();
         assert!(stmts.is_ok());
+    }
+
+    #[test]
+    fn test_parse_assignment_with_comma_index() {
+        // Regression for the LHS-side indexing parser arm: arr[i, j] := v must
+        // parse without "expected RightBracket, found Comma" errors.
+        let source = "m[1, 2] := 42";
+        let mut parser = Parser::new(source);
+        let stmt = parser.parse_statement().expect("parse");
+        match stmt {
+            Some(Stmt::Assignment { target, value }) => {
+                // target should be __index__(__index__(m, 1), 2)
+                let args1 = match target {
+                    Expr::FunctionCall { name, arguments } if name == "__index__" => arguments,
+                    other => panic!("expected outer __index__, got {:?}", other),
+                };
+                assert_eq!(args1.len(), 2);
+                match &args1[0] {
+                    Expr::FunctionCall { name, .. } if name == "__index__" => {}
+                    other => panic!("expected inner __index__, got {:?}", other),
+                }
+                match args1[1].clone() {
+                    Expr::Literal(Literal::Integer(2)) => {}
+                    other => panic!("expected Literal(Integer(2)), got {:?}", other),
+                }
+                // value should be 42
+                assert!(matches!(value, Expr::Literal(Literal::Integer(42))));
+            }
+            other => panic!("expected Assignment, got {:?}", other),
+        }
     }
 }

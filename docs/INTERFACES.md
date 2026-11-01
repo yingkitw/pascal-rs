@@ -1,6 +1,6 @@
 # Pascal Compiler Interfaces
 
-**Date**: January 31, 2026  
+**Date**: September 2026 (last reviewed)  
 **Status**: ✅ **IMPLEMENTED**
 
 ---
@@ -34,36 +34,37 @@ cargo install pascal
 pascal compile program.pas
 
 # Compile with parallel compilation (auto-detect threads)
-pascal compile program.pas -j --verbose
+pascal compile program.pas --parallel --verbose
 
 # Compile with specific thread count
-pascal compile program.pas -j --threads 4
+pascal compile program.pas --parallel --threads 4
 
 # Compile with optimization
-pascal compile program.pas -j -O 2
+pascal compile program.pas --parallel -O 2
 ```
 
-### CLI Flags
+### CLI Flags (compile subcommand)
 
 | Flag | Short | Description |
 |------|-------|-------------|
-| `--parallel` | `-j` | Enable parallel compilation |
+| `--parallel` | | Enable parallel compilation |
 | `--threads <N>` | | Number of threads (0 = auto) |
-| `--optimization <N>` | `-O` | Optimization level (0-3) |
+| `--optimize <N>` | `-O` | Optimization level (0-3) |
 | `--output <DIR>` | `-o` | Output directory |
 | `--include <PATH>` | `-I` | Add search path |
-| `--asm` | `-S` | Generate assembly |
+| `--assembly` | `-S` | Generate assembly |
 | `--debug` | `-d` | Generate debug info |
 | `--verbose` | `-v` | Verbose output |
-| `--no-ppu` | | Don't generate PPU files |
 | `--no-cache` | | Don't use cached PPU files |
+
+Note: there is no `-j` short flag, no `--no-ppu` flag, no `--asm` long form, and no separate `--optimization` form. Use the names above.
 
 ### Examples
 
 ```bash
 # Example 1: Parallel compilation with all features
 pascal compile myprogram.pas \
-    -j --threads 8 \
+    --parallel --threads 8 \
     -O 2 \
     -I ./stdlib \
     -I ./lib \
@@ -357,12 +358,14 @@ fn compile_module(name: &str, loader: &ModuleLoader) -> pascal::ModuleResult<pas
 
 ### Benchmark Results
 
+> Numbers below are from internal microbenchmarks (`benches/interpreter_bench.rs`). Actual scaling depends on workload, CPU, and PPU cache hit rate.
+
 | Modules | Sequential | Parallel (4 threads) | Speedup |
 |---------|-----------|---------------------|---------|
-| 1 | 100ms | 105ms | 0.95x |
-| 4 | 400ms | 120ms | 3.33x |
-| 8 | 800ms | 220ms | 3.64x |
-| 16 | 1600ms | 440ms | 3.64x |
+| 1 | ~100 ms | ~105 ms | ~0.95x |
+| 4 | ~400 ms | ~120 ms | ~3.3x |
+| 8 | ~800 ms | ~220 ms | ~3.6x |
+| 16 | ~1600 ms | ~440 ms | ~3.6x |
 
 ### When to Use Parallel Compilation
 
@@ -399,7 +402,7 @@ All three interfaces provide thread-safe operations:
 $ pascal compile missing.pas
 Error: File not found: missing.pas
 
-$ pascal compile program.pas -j --threads 999
+$ pascal compile program.pas --parallel --threads 999
 Error: Failed to initialize thread pool: too many threads
 ```
 
@@ -531,4 +534,4 @@ All interfaces share the same high-performance parallel compilation engine with 
 
 ---
 
-*For more information, see [THREADING.md](./THREADING.md) and [ACKNOWLEDGMENTS.md](./ACKNOWLEDGMENTS.md)*
+*For more information, see [THREADING.md](./THREADING.md) and [MCP_INTEGRATION.md](./MCP_INTEGRATION.md)*

@@ -21,3 +21,9 @@
 2. Copy `.pas` sources into `src/`
 3. Add dependencies: `pascal add utils --path ../utils`
 4. `pascal build && pascal run`
+
+## Notes on compatibility
+
+- pascal-rs implements a **subset** of standard Pascal and Object Pascal. See `SPEC.md` for the authoritative feature matrix.
+- The interpreter's `BuiltinRegistry` (`src/interpreter/builtins.rs`) is the source of truth for what builtins actually run. Anything declared in `stdlib/*.pas` that isn't in the registry will fail at the call site.
+- Object Pascal features that are **parsed but not yet enforced**: `published` visibility, `interface` declarations, `forward` declarations.

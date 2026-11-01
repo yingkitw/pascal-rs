@@ -25,16 +25,16 @@ student_management/
 
 ```bash
 # From the project root directory
-cargo build --release -p pascal-cli
+cargo build --release
 
-# Compile the main program (will automatically compile dependencies)
-./target/release/pascal compile projects/student_management/main.pas -v
+# Run via the interpreter (auto-resolves unit dependencies)
+./target/release/pascal run examples/student_management/main.pas -v
 
-# Or compile with assembly output
-./target/release/pascal compile projects/student_management/main.pas -S
+# Or compile to assembly
+./target/release/pascal compile examples/student_management/main.pas -S
 
 # Or compile with optimization
-./target/release/pascal compile projects/student_management/main.pas -O2 -v
+./target/release/pascal compile examples/student_management/main.pas -O2 -v
 ```
 
 ## Features Demonstrated

@@ -541,3 +541,153 @@ fn test_low_high_zero_based_array() {
     "#;
     assert!(execute_program(source).is_ok());
 }
+
+#[test]
+fn test_multi_dim_2d_array() {
+    // Inline multi-dim array declaration with comma-separated ranges.
+    // 2x3 matrix: rows 1..2, cols 1..3.
+    let source = r#"
+        program Test;
+        var
+            m: array[1..2, 1..3] of integer;
+            i, j, sum: integer;
+        begin
+            for i := 1 to 2 do
+                for j := 1 to 3 do
+                    m[i][j] := i * 10 + j;
+            sum := 0;
+            for i := 1 to 2 do
+                for j := 1 to 3 do
+                    sum := sum + m[i][j];
+            writeln('sum=', sum);
+        end.
+    "#;
+    assert!(execute_program(source).is_ok());
+}
+
+#[test]
+fn test_multi_dim_3d_array() {
+    // Three-dimensional array: array[1..2, 1..2, 1..2] of integer.
+    let source = r#"
+        program Test;
+        var
+            c: array[1..2, 1..2, 1..2] of integer;
+            i, j, k, total: integer;
+        begin
+            for i := 1 to 2 do
+                for j := 1 to 2 do
+                    for k := 1 to 2 do
+                        c[i][j][k] := i * 100 + j * 10 + k;
+            total := 0;
+            for i := 1 to 2 do
+                for j := 1 to 2 do
+                    for k := 1 to 2 do
+                        total := total + c[i][j][k];
+            writeln('total=', total);
+        end.
+    "#;
+    assert!(execute_program(source).is_ok());
+}
+
+#[test]
+fn test_multi_dim_non_square() {
+    // Non-square dims: array[1..3, 1..5] of integer.
+    let source = r#"
+        program Test;
+        var
+            m: array[1..3, 1..5] of integer;
+        begin
+            m[1][1] := 1;
+            m[3][5] := 100;
+            writeln('m[1][1]=', m[1][1]);
+            writeln('m[3][5]=', m[3][5]);
+        end.
+    "#;
+    assert!(execute_program(source).is_ok());
+}
+
+#[test]
+fn test_multi_dim_bounds_violation() {
+    // Out-of-bounds access must be caught at runtime (setlength-style error).
+    let source = r#"
+        program Test;
+        var
+            m: array[1..2, 1..2] of integer;
+        begin
+            m[3][1] := 999;
+        end.
+    "#;
+    let result = execute_program(source);
+    assert!(result.is_err(), "expected out-of-bounds error");
+}
+
+#[test]
+fn test_comma_index_2d_array() {
+    // arr[i, j] syntax (FPC/Delphi standard) — comma form.
+    let source = r#"
+        program Test;
+        var
+            m: array[1..2, 1..3] of integer;
+            i, j, sum: integer;
+        begin
+            for i := 1 to 2 do
+                for j := 1 to 3 do
+                    m[i, j] := i * 10 + j;
+            sum := 0;
+            for i := 1 to 2 do
+                for j := 1 to 3 do
+                    sum := sum + m[i, j];
+            writeln('sum=', sum);
+        end.
+    "#;
+    assert!(execute_program(source).is_ok());
+}
+
+#[test]
+fn test_comma_index_3d_array() {
+    // arr[i, j, k] syntax for 3D.
+    let source = r#"
+        program Test;
+        var
+            c: array[1..2, 1..2, 1..2] of integer;
+        begin
+            c[1, 2, 1] := 121;
+            c[2, 1, 2] := 212;
+            writeln('c[1,2,1]=', c[1, 2, 1]);
+            writeln('c[2,1,2]=', c[2, 1, 2]);
+        end.
+    "#;
+    assert!(execute_program(source).is_ok());
+}
+
+#[test]
+fn test_comma_and_chained_index_mix() {
+    // Mixed chained and comma indexing on the same variable.
+    let source = r#"
+        program Test;
+        var
+            m: array[1..2, 1..2] of integer;
+        begin
+            m[1][2] := 12;
+            m[2, 1] := 21;
+            writeln('m[1,2]=', m[1, 2]);
+            writeln('m[2,1]=', m[2][1]);
+        end.
+    "#;
+    assert!(execute_program(source).is_ok());
+}
+
+#[test]
+fn test_comma_index_bounds_violation() {
+    // Out-of-bounds via comma form must still error at runtime.
+    let source = r#"
+        program Test;
+        var
+            m: array[1..2, 1..2] of integer;
+        begin
+            m[3, 1] := 999;
+        end.
+    "#;
+    let result = execute_program(source);
+    assert!(result.is_err(), "expected out-of-bounds error");
+}

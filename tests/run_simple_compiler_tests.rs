@@ -289,3 +289,82 @@ fn test_parse_complex_expressions() {
 
     assert!(parse_program(source).is_ok());
 }
+
+#[test]
+fn test_class_with_inline_method_body_function() {
+    // Inline method body inside a type-section class declaration.
+    let source = r#"
+        program Test;
+        type
+            TFoo = class
+                function Double(x: integer): integer;
+                begin
+                    Double := x * 2;
+                end;
+            end;
+        begin
+        end.
+    "#;
+    assert!(parse_program(source).is_ok());
+}
+
+#[test]
+fn test_class_with_inline_method_body_constructor() {
+    let source = r#"
+        program Test;
+        type
+            TFoo = class
+                constructor Create(v: integer);
+                begin
+                end;
+            end;
+        begin
+        end.
+    "#;
+    assert!(parse_program(source).is_ok());
+}
+
+#[test]
+fn test_class_with_field_and_inline_methods() {
+    // Mixed: field decl + multiple methods with inline bodies in one class.
+    let source = r#"
+        program Test;
+        type
+            TCounter = class
+                Value: integer;
+                constructor Init;
+                begin
+                    Value := 0;
+                end;
+                procedure Increment;
+                begin
+                    Value := Value + 1;
+                end;
+                function Current: integer;
+                begin
+                    Current := Value;
+                end;
+            end;
+        begin
+        end.
+    "#;
+    assert!(parse_program(source).is_ok());
+}
+
+#[test]
+fn test_class_with_inline_body_trailing_semicolon() {
+    // FPC convention: optional trailing `;` after a method body's `end`.
+    let source = r#"
+        program Test;
+        type
+            TFoo = class
+                function F: integer;
+                begin
+                    F := 42;
+                end;
+            end;
+        begin
+        end.
+    "#;
+    assert!(parse_program(source).is_ok());
+}

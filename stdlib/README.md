@@ -1,264 +1,62 @@
-# poscal-rs Standard Library
+# pascal-rs Standard Library
 
-This directory contains the standard library units for the poscal-rs Pascal compiler.
+This directory contains the standard library units for the pascal-rs Pascal compiler. All units are stubs that declare procedures/functions as `external` — the actual implementations live in the Rust interpreter (`src/interpreter/builtins.rs`).
 
-## 📚 Available Units
+## Available Units
 
-### **System** - Core System Unit
-The fundamental unit automatically included in all programs.
+| Unit | LoC | Status |
+|------|-----|--------|
+| `System.pas`     | 127 | Stub — declared symbols implemented by interpreter builtins |
+| `SysUtils.pas`   | 183 | Stub |
+| `Classes.pas`    | 434 | Stub |
+| `Strings.pas`    |  21 | Stub |
+| `Math.pas`       |  21 | Stub |
+| `core/Core.pas`  |  19 | Internal runtime bindings (`pas_writeln`, `pas_readln`, …) |
 
-**Features:**
-- Basic I/O operations (Write, WriteLn, Read, ReadLn)
-- String functions (Length, Copy, Concat, Pos, UpCase, LowerCase, UpperCase)
-- Type conversions (IntToStr, StrToInt, FloatToStr, StrToFloat, Chr, Ord)
-- Math functions (Abs, Sqr, Sqrt, Sin, Cos, Tan, Round, Trunc, etc.)
-- Memory management (New, Dispose, GetMem, FreeMem, SizeOf)
-- Program control (Halt, Exit, ParamCount, ParamStr)
-- File operations (Assign, Reset, Rewrite, Close, EOF, EOLn)
-- Date/time functions (Now, Date, Time, DateToStr, TimeToStr)
-- Boolean functions (Odd, Succ, Pred)
-- Min/Max functions
+Total: **6 units, ~805 LoC** (as of v0.1.8). The `core/Core.pas` unit is internal and not part of the public API; the other five are vendored for users that want their programs to declare `uses System;`, `uses SysUtils;`, etc.
 
-**Constants:**
-- MaxInt = 2147483647
-- Pi = 3.14159265358979323846
+## Status by Unit
 
-### **SysUtils** - System Utilities
-Extended system utilities and helper functions.
+### System (core I/O + math + strings)
+Procedures: `Write`, `WriteLn`, `Read`, `ReadLn`, `New`, `Dispose`, `Halt`, `Exit`.
+Functions: `Length`, `Copy`, `Concat`, `Pos`, `UpCase`, `LowerCase`, `UpperCase`, `IntToStr`, `StrToInt`, `FloatToStr`, `StrToFloat`, `Chr`, `Ord`, `Abs`, `Sqr`, `Sqrt`, `Sin`, `Cos`, `Tan`, `Round`, `Trunc`, `Ln`, `Exp`, `Odd`, `Succ`, `Pred`.
+Constants: `MaxInt`, `Pi`.
+Note: declared signatures only; actual call dispatch goes through `BuiltinRegistry` in `src/interpreter/builtins.rs`.
 
-**Features:**
-- **Exception handling**: Exception, EConvertError, EInOutError, EDivByZero, ERangeError
-- **String functions**: Trim, TrimLeft, TrimRight, StringReplace, Format, QuotedStr, AnsiUpperCase, AnsiLowerCase, CompareStr, CompareText, SameText
-- **File functions**: FileExists, DirectoryExists, DeleteFile, RenameFile, ExtractFileName, ExtractFilePath, ExtractFileExt, ChangeFileExt, ExpandFileName
-- **Directory functions**: GetCurrentDir, SetCurrentDir, CreateDir, RemoveDir
-- **Date/Time functions**: EncodeDate, EncodeTime, DecodeDate, DecodeTime, DayOfWeek, FormatDateTime
-- **Conversion functions**: IntToHex, HexToInt, BoolToStr, StrToBool
-- **Math functions**: Power, Log10, Log2, Ceil, Floor
-- **Array functions**: High, Low, SetLength
-- **Memory functions**: FillChar, Move, CompareMem
-- **Miscellaneous**: Random, Randomize, Sleep, GetTickCount
+### SysUtils (extended utilities)
+Procedures/functions (declared): `Trim`, `TrimLeft`, `TrimRight`, `StringReplace`, `Format`, `QuotedStr`, `AnsiUpperCase`, `AnsiLowerCase`, `CompareStr`, `CompareText`, `SameText`, `FileExists`, `DirectoryExists`, `DeleteFile`, `RenameFile`, `ExtractFileName`, `ExtractFilePath`, `ExtractFileExt`, `ChangeFileExt`, `ExpandFileName`, `GetCurrentDir`, `SetCurrentDir`, `CreateDir`, `RemoveDir`, `EncodeDate`, `EncodeTime`, `DecodeDate`, `DecodeTime`, `DayOfWeek`, `FormatDateTime`, `IntToHex`, `HexToInt`, `BoolToStr`, `StrToBool`, `Power`, `Log10`, `Log2`, `Ceil`, `Floor`, `High`, `Low`, `SetLength`, `FillChar`, `Move`, `CompareMem`, `Random`, `Randomize`, `Sleep`, `GetTickCount`.
+Exception classes (declared): `Exception`, `EConvertError`, `EInOutError`, `EDivByZero`, `ERangeError`.
+Note: the interpreter implements the runtime behavior; this unit's surface is intentionally broader than what the interpreter currently dispatches — symbols that aren't dispatched will fail at the call site.
 
-### **Classes** - Object-Oriented Programming
-Base classes for object-oriented programming.
+### Classes (OOP)
+Declared class hierarchy: `TObject`, `TList`, `TStringList`, `TStream`, `TFileStream`, `TMemoryStream`, `TComponent`. Stub surface only — these are not yet registered with the interpreter's class registry.
 
-**Classes:**
-- **TObject**: Base class for all objects
-  - Create, Destroy, Free, ClassName
-  
-- **TList**: Generic pointer list
-  - Add, Insert, Delete, Clear, IndexOf, Remove
-  - Properties: Count, Capacity, Items
-  
-- **TStringList**: String list with sorting
-  - Add, Insert, Delete, Clear, IndexOf, Sort
-  - LoadFromFile, SaveToFile
-  - Properties: Count, Strings, Sorted
-  
-- **TStream**: Abstract stream base class
-  - Read, Write, Seek
-  - Properties: Position, Size
-  
-- **TFileStream**: File-based stream
-  - Create, Read, Write, Seek
-  - Property: FileName
-  
-- **TMemoryStream**: Memory-based stream
-  - Create, Read, Write, Seek, Clear
-  - LoadFromFile, SaveToFile
-  
-- **TComponent**: Component base class
-  - Create, Destroy
-  - Properties: Name, Owner
+### Math (math functions)
+Declared functions (single-line stubs): `Sin`, `Cos`, `Sqrt`. No body, no constants — this unit is a placeholder.
 
-### **Math** - Mathematical Functions
-Comprehensive mathematical functions and utilities.
+### Strings (string helpers)
+Declared functions: `Length`, `Copy`, `Pos` (with `external 'pas_strlen'`, etc.). These reference runtime symbols in `runtime/minipas_runtime.h` that are not currently implemented in the interpreter.
 
-**Constants:**
-- E = 2.71828182845904523536
-- Pi = 3.14159265358979323846
-- TwoPi, HalfPi
-- RadToDeg, DegToRad
+### core/Core (internal)
+Internal unit that references runtime symbols (`pas_writeln`, `pas_readln`, `external '...library 'poscal-rs_runtime''`). Not part of the public API.
 
-**Functions:**
-- **Trigonometric**: Sin, Cos, Tan, ArcSin, ArcCos, ArcTan, ArcTan2
-- **Hyperbolic**: SinH, CosH, TanH, ArcSinH, ArcCosH, ArcTanH
-- **Exponential/Logarithmic**: Exp, Ln, Log10, Log2, LogN, Power, IntPower
-- **Root functions**: Sqrt, Cbrt, Hypot
-- **Rounding**: Ceil, Floor, Round, Trunc, Frac, Int, Modf
-- **Sign/Absolute**: Sign, Abs
-- **Min/Max**: Min, Max, MinValue, MaxValue, MinIntValue, MaxIntValue
-- **Comparison**: CompareValue, SameValue, IsZero, IsNaN, IsInfinite
-- **Statistical**: Mean, Sum, SumInt, SumOfSquares, StdDev, Variance
-- **Angle**: DegToRad, RadToDeg, NormalizeAngle
-- **Miscellaneous**: Factorial, Fibonacci, GCD, LCM, IsPrime
+## What's actually implemented
 
-## 🚀 Usage Examples
+The interpreter's `BuiltinRegistry` (see `src/interpreter/builtins.rs`) implements roughly the symbols in `System.pas` and a subset of `SysUtils.pas`. To check whether a given call will work:
 
-### Basic I/O
-```pascal
-program HelloWorld;
-uses System;
+1. Find it in `src/interpreter/builtins.rs` (`create_default_registry`)
+2. If absent, it will fail at the call site (typically with "Unknown function/identifier")
 
-begin
-  WriteLn('Hello, World!');
-  WriteLn('Enter your name:');
-  ReadLn(name);
-  WriteLn('Hello, ' + name + '!');
-end.
-```
+## Planned Units
 
-### String Manipulation
-```pascal
-program StringDemo;
-uses System, SysUtils;
+The following units are not yet vendored:
+- `Graphics` — drawing and graphics
+- `Threads` — multi-threading
+- `RegEx` — regular expressions
+- `JSON` — JSON parsing
+- `HTTP` — HTTP client
 
-var
-  s: string;
-begin
-  s := '  Hello World  ';
-  WriteLn('Original: "' + s + '"');
-  WriteLn('Trimmed: "' + Trim(s) + '"');
-  WriteLn('Upper: "' + UpperCase(s) + '"');
-  WriteLn('Lower: "' + LowerCase(s) + '"');
-end.
-```
+## Related Documentation
 
-### Lists and Collections
-```pascal
-program ListDemo;
-uses System, Classes;
-
-var
-  list: TStringList;
-  i: Integer;
-begin
-  list := TStringList.Create;
-  try
-    list.Add('Apple');
-    list.Add('Banana');
-    list.Add('Cherry');
-    list.Sort;
-    
-    for i := 0 to list.Count - 1 do
-      WriteLn(list[i]);
-  finally
-    list.Free;
-  end;
-end.
-```
-
-### Mathematical Calculations
-```pascal
-program MathDemo;
-uses System, Math;
-
-var
-  x, y: Real;
-begin
-  x := 45.0;
-  y := DegToRad(x);
-  WriteLn('Sin(45°) = ', Sin(y):0:4);
-  WriteLn('Cos(45°) = ', Cos(y):0:4);
-  WriteLn('Sqrt(2) = ', Sqrt(2.0):0:4);
-  WriteLn('Factorial(5) = ', Factorial(5));
-  WriteLn('Fibonacci(10) = ', Fibonacci(10));
-end.
-```
-
-### File Operations
-```pascal
-program FileDemo;
-uses System, SysUtils, Classes;
-
-var
-  list: TStringList;
-begin
-  list := TStringList.Create;
-  try
-    list.Add('Line 1');
-    list.Add('Line 2');
-    list.Add('Line 3');
-    list.SaveToFile('output.txt');
-    WriteLn('File saved successfully');
-    
-    list.Clear;
-    list.LoadFromFile('output.txt');
-    WriteLn('File loaded, lines: ', list.Count);
-  finally
-    list.Free;
-  end;
-end.
-```
-
-### Exception Handling
-```pascal
-program ExceptionDemo;
-uses System, SysUtils;
-
-var
-  x, y: Integer;
-begin
-  try
-    x := 10;
-    y := 0;
-    WriteLn(x div y);
-  except
-    on E: EDivByZero do
-      WriteLn('Error: Division by zero!');
-    on E: Exception do
-      WriteLn('Error: ', E.Message);
-  end;
-end.
-```
-
-## 📊 Statistics
-
-```
-Total Units: 4
-Total Functions: 200+
-Total Classes: 8
-Total Lines: 1,500+
-
-Coverage:
-- I/O Operations: ✅ Complete
-- String Functions: ✅ Complete
-- Math Functions: ✅ Complete
-- File Operations: ✅ Complete
-- Collections: ✅ Complete
-- Exception Handling: ✅ Complete
-- Date/Time: ✅ Complete
-```
-
-## 🔧 Implementation Status
-
-### ✅ Completed
-- System unit (core functionality)
-- SysUtils unit (utilities)
-- Classes unit (OOP support)
-- Math unit (mathematical functions)
-
-### 🚧 Planned
-- Graphics unit (drawing and graphics)
-- Threads unit (multi-threading)
-- RegEx unit (regular expressions)
-- JSON unit (JSON parsing)
-- HTTP unit (HTTP client)
-
-## 📝 Notes
-
-- All units follow standard Pascal conventions
-- Compatible with Delphi and Turbo Pascal where applicable
-- Optimized for the pascal-rs compiler
-- Full source code included for transparency
-
-## 🔗 Related Documentation
-
-- [poscal-rs Compiler Documentation](../README.md)
 - [Language Reference](../docs/LANGUAGE_REFERENCE.md)
-- [API Documentation](../docs/API_DOCUMENTATION.md)
-
----
-
-*Standard Library Version: 1.0*  
-*Last Updated: October 16, 2025*  
-*Compatible with: poscal-rs Compiler v1.0+*
+- [Architecture](../ARCHITECTURE.md) (see section on BuiltinRegistry)

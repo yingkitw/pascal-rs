@@ -155,8 +155,11 @@ impl<'a> Parser<'a> {
 
                     // Check if this is a class declaration
                     if self.check(Token::Class) {
-                        // Parse as class declaration, injecting the name
-                        if let Ok(mut class_decl) = self.parse_class_decl() {
+                        // The 'class' keyword is the current token; consume it
+                        // before delegating to parse_class_decl_after_keyword
+                        // (the type name was already consumed above as `name`).
+                        self.advance();
+                        if let Ok(mut class_decl) = self.parse_class_decl_after_keyword() {
                             class_decl.name = name;
                             classes.push(class_decl);
                         }
@@ -723,140 +726,12 @@ impl<'a> Parser<'a> {
         let mut current_visibility = FieldVisibility::Public;
         let is_abstract_class = false;
 
-        // Parse class body until 'end'
-        while !self.check(Token::End) && self.peek().is_some() {
-            match self.peek() {
-                // Visibility sections
-                Some(Token::Private) => {
-                    self.advance();
-                    current_visibility = FieldVisibility::Private;
-                }
-                Some(Token::Protected) => {
-                    self.advance();
-                    current_visibility = FieldVisibility::Protected;
-                }
-                Some(Token::Public) => {
-                    self.advance();
-                    current_visibility = FieldVisibility::Public;
-                }
-                Some(Token::Published) => {
-                    self.advance();
-                    current_visibility = FieldVisibility::Published;
-                }
-
-                // Constructor
-                Some(Token::Constructor) => {
-                    self.advance();
-                    let method =
-                        self.parse_class_method(current_visibility.clone(), true, false)?;
-                    methods.push(method);
-                }
-                // Destructor
-                Some(Token::Destructor) => {
-                    self.advance();
-                    let method =
-                        self.parse_class_method(current_visibility.clone(), false, true)?;
-                    methods.push(method);
-                }
-                // Function method
-                Some(Token::Function) => {
-                    self.advance();
-                    let mut method =
-                        self.parse_class_method(current_visibility.clone(), false, false)?;
-                    // Parse return type
-                    self.consume_or_skip(Token::Colon, &[Token::Semicolon, Token::End]);
-                    let return_type = self
-                        .parse_type()
-                        .unwrap_or(Type::Simple(SimpleType::Integer));
-                    method.return_type = Some(return_type);
-                    self.consume_or_skip(
-                        Token::Semicolon,
-                        &[
-                            Token::End,
-                            Token::Private,
-                            Token::Public,
-                            Token::Protected,
-                            Token::Published,
-                            Token::Function,
-                            Token::Procedure,
-                            Token::Constructor,
-                            Token::Destructor,
-                            Token::Property,
-                        ],
-                    );
-                    // Parse method modifiers after semicolon
-                    self.parse_method_modifiers(&mut method);
-                    methods.push(method);
-                }
-                // Procedure method
-                Some(Token::Procedure) => {
-                    self.advance();
-                    let mut method =
-                        self.parse_class_method(current_visibility.clone(), false, false)?;
-                    self.consume_or_skip(
-                        Token::Semicolon,
-                        &[
-                            Token::End,
-                            Token::Private,
-                            Token::Public,
-                            Token::Protected,
-                            Token::Published,
-                            Token::Function,
-                            Token::Procedure,
-                            Token::Constructor,
-                            Token::Destructor,
-                            Token::Property,
-                        ],
-                    );
-                    self.parse_method_modifiers(&mut method);
-                    methods.push(method);
-                }
-                // Property
-                Some(Token::Property) => {
-                    self.advance();
-                    if let Ok(prop) = self.parse_property_decl(current_visibility.clone()) {
-                        properties.push(prop);
-                    }
-                }
-                // Field declarations (identifier: type)
-                Some(Token::Identifier(_)) => {
-                    let mut names = vec![];
-                    loop {
-                        if let Some(Token::Identifier(fname)) = self.current_token.take() {
-                            names.push(fname);
-                            self.advance();
-                        }
-                        if self.check(Token::Comma) {
-                            self.advance();
-                        } else {
-                            break;
-                        }
-                    }
-                    self.consume_or_skip(Token::Colon, &[Token::Semicolon, Token::End]);
-                    let field_type = self
-                        .parse_type()
-                        .unwrap_or(Type::Simple(SimpleType::Integer));
-                    for fname in names {
-                        fields.push(FieldDecl {
-                            name: fname,
-                            field_type: field_type.clone(),
-                            visibility: current_visibility.clone(),
-                        });
-                    }
-                    self.consume_or_skip(
-                        Token::Semicolon,
-                        &[
-                            Token::End,
-                            Token::Private,
-                            Token::Public,
-                            Token::Protected,
-                            Token::Published,
-                        ],
-                    );
-                }
-                _ => break,
-            }
-        }
+        self.parse_class_body(
+            &mut fields,
+            &mut methods,
+            &mut properties,
+            &mut current_visibility,
+        )?;
 
         self.consume_or_skip(Token::End, &[Token::Semicolon]);
 
@@ -946,6 +821,254 @@ impl<'a> Parser<'a> {
             is_constructor: false,
             is_destructor: false,
         })
+    }
+
+    /// Parse an optional inline method body. Detects a `begin` immediately
+    /// after the method signature + modifiers; if present, parses a full
+    /// Block (which itself starts by trying to consume `begin ... end`).
+    ///
+    /// Consumes an optional trailing `;` after the body's `end` so the
+    /// outer class-body loop can continue cleanly.
+    ///
+    /// The AST (`MethodDecl.block`) already supports this — the interpreter
+    /// does not yet dispatch method invocations, so inline bodies are parsed
+    /// but not executed. This change unlocks the AST shape so that future
+    /// interpreter work can proceed incrementally.
+    /// Like `parse_class_decl`, but does NOT consume a class name from the
+    /// input — the caller already knows it (type-section case:
+    /// `type TFoo = class ...`). The returned ClassDecl has an empty
+    /// `name` field that the caller fills in.
+    fn parse_class_decl_after_keyword(&mut self) -> ParseResult<ClassDecl> {
+        // Skip the optional parent class: (TParent)
+        let mut parent = None;
+        let mut iface_list = vec![];
+        if self.check(Token::LeftParen) {
+            self.advance();
+            if let Some(Token::Identifier(n)) = self.peek() {
+                let n = n.clone();
+                self.advance();
+                parent = Some(n);
+            }
+            while self.check(Token::Comma) {
+                self.advance();
+                if let Some(Token::Identifier(n)) = self.peek() {
+                    let n = n.clone();
+                    self.advance();
+                    iface_list.push(n);
+                }
+            }
+            self.consume_or_skip(
+                Token::RightParen,
+                &[
+                    Token::End,
+                    Token::Private,
+                    Token::Public,
+                    Token::Protected,
+                    Token::Published,
+                ],
+            );
+        }
+
+        let mut fields = vec![];
+        let mut methods = vec![];
+        let mut properties = vec![];
+        let mut current_visibility = FieldVisibility::Public;
+        let is_abstract_class = false;
+
+        self.parse_class_body(
+            &mut fields,
+            &mut methods,
+            &mut properties,
+            &mut current_visibility,
+        )?;
+
+        self.consume_or_skip(Token::End, &[Token::Semicolon]);
+
+        Ok(ClassDecl {
+            name: String::new(),
+            parent,
+            interfaces: iface_list,
+            fields,
+            methods,
+            properties,
+            visibility: FieldVisibility::Public,
+            is_abstract: is_abstract_class,
+            is_sealed: false,
+        })
+    }
+
+    /// Shared class-body parsing. Both `parse_class_decl` (block-level)
+    /// and `parse_class_decl_after_keyword` (type-section) call this.
+    fn parse_class_body(
+        &mut self,
+        fields: &mut Vec<FieldDecl>,
+        methods: &mut Vec<MethodDecl>,
+        properties: &mut Vec<crate::ast::PropertyDecl>,
+        current_visibility: &mut FieldVisibility,
+    ) -> ParseResult<()> {
+        while !self.check(Token::End) && self.peek().is_some() {
+            match self.peek() {
+                // Visibility sections
+                Some(Token::Private) => {
+                    self.advance();
+                    *current_visibility = FieldVisibility::Private;
+                }
+                Some(Token::Protected) => {
+                    self.advance();
+                    *current_visibility = FieldVisibility::Protected;
+                }
+                Some(Token::Public) => {
+                    self.advance();
+                    *current_visibility = FieldVisibility::Public;
+                }
+                Some(Token::Published) => {
+                    self.advance();
+                    *current_visibility = FieldVisibility::Published;
+                }
+                // Constructor
+                Some(Token::Constructor) => {
+                    self.advance();
+                    let mut method =
+                        self.parse_class_method(current_visibility.clone(), true, false)?;
+                    method.block = self.parse_optional_method_body()?;
+                    methods.push(method);
+                }
+                // Destructor
+                Some(Token::Destructor) => {
+                    self.advance();
+                    let mut method =
+                        self.parse_class_method(current_visibility.clone(), false, true)?;
+                    method.block = self.parse_optional_method_body()?;
+                    methods.push(method);
+                }
+                // Function method
+                Some(Token::Function) => {
+                    self.advance();
+                    let mut method =
+                        self.parse_class_method(current_visibility.clone(), false, false)?;
+                    // Parse return type
+                    self.consume_or_skip(Token::Colon, &[Token::Semicolon, Token::End]);
+                    let return_type = self
+                        .parse_type()
+                        .unwrap_or(Type::Simple(SimpleType::Integer));
+                    method.return_type = Some(return_type);
+                    self.consume_or_skip(
+                        Token::Semicolon,
+                        &[
+                            Token::End,
+                            Token::Private,
+                            Token::Public,
+                            Token::Protected,
+                            Token::Published,
+                            Token::Function,
+                            Token::Procedure,
+                            Token::Constructor,
+                            Token::Destructor,
+                            Token::Property,
+                        ],
+                    );
+                    // Parse method modifiers after semicolon
+                    self.parse_method_modifiers(&mut method);
+                    // Optional inline body
+                    method.block = self.parse_optional_method_body()?;
+                    methods.push(method);
+                }
+                // Procedure method
+                Some(Token::Procedure) => {
+                    self.advance();
+                    let mut method =
+                        self.parse_class_method(current_visibility.clone(), false, false)?;
+                    self.consume_or_skip(
+                        Token::Semicolon,
+                        &[
+                            Token::End,
+                            Token::Private,
+                            Token::Public,
+                            Token::Protected,
+                            Token::Published,
+                            Token::Function,
+                            Token::Procedure,
+                            Token::Constructor,
+                            Token::Destructor,
+                            Token::Property,
+                        ],
+                    );
+                    self.parse_method_modifiers(&mut method);
+                    // Optional inline body
+                    method.block = self.parse_optional_method_body()?;
+                    methods.push(method);
+                }
+                // Property
+                Some(Token::Property) => {
+                    self.advance();
+                    if let Ok(prop) = self.parse_property_decl(current_visibility.clone()) {
+                        properties.push(prop);
+                    }
+                }
+                // Field declarations (identifier: type)
+                Some(Token::Identifier(_)) => {
+                    let mut names = vec![];
+                    loop {
+                        if let Some(Token::Identifier(fname)) = self.current_token.take() {
+                            names.push(fname);
+                            self.advance();
+                        }
+                        if self.check(Token::Comma) {
+                            self.advance();
+                        } else {
+                            break;
+                        }
+                    }
+                    self.consume_or_skip(Token::Colon, &[Token::Semicolon, Token::End]);
+                    let field_type = self
+                        .parse_type()
+                        .unwrap_or(Type::Simple(SimpleType::Integer));
+                    for fname in names {
+                        fields.push(FieldDecl {
+                            name: fname,
+                            field_type: field_type.clone(),
+                            visibility: current_visibility.clone(),
+                        });
+                    }
+                    self.consume_or_skip(
+                        Token::Semicolon,
+                        &[
+                            Token::End,
+                            Token::Private,
+                            Token::Public,
+                            Token::Protected,
+                            Token::Published,
+                        ],
+                    );
+                }
+                _ => break,
+            }
+        }
+        Ok(())
+    }
+
+    /// Parse an optional inline method body. Detects a `begin` immediately
+    /// after the method signature + modifiers; if present, parses a full
+    /// Block (which itself starts by trying to consume `begin ... end`).
+    ///
+    /// Consumes an optional trailing `;` after the body's `end` so the
+    /// outer class-body loop can continue cleanly.
+    ///
+    /// The AST (`MethodDecl.block`) already supports this — the interpreter
+    /// does not yet dispatch method invocations, so inline bodies are parsed
+    /// but not executed. This change unlocks the AST shape so that future
+    /// interpreter work can proceed incrementally.
+    fn parse_optional_method_body(&mut self) -> ParseResult<Option<Block>> {
+        if self.check(Token::Begin) {
+            let block = self.parse_block()?;
+            // Optional trailing semicolon after the method body's `end`.
+            if self.check(Token::Semicolon) {
+                self.advance();
+            }
+            Ok(Some(block))
+        } else {
+            Ok(None)
+        }
     }
 
     /// Parse method modifiers: virtual; override; abstract; overload; static;
@@ -1353,35 +1476,40 @@ impl<'a> Parser<'a> {
             Some(Token::Array) => {
                 self.advance();
                 self.consume_or_skip(Token::LeftBracket, &[Token::Of, Token::Semicolon]);
-                // Parse array bounds: [lower..upper] or just index type
-                let mut range = None;
-                let index_type;
-                if let Some(Token::IntegerLiteral(start)) = self.peek() {
-                    let start_val = *start;
-                    self.advance();
-                    if self.check(Token::Range) {
+                // Parse one or more comma-separated ranges: array[1..3, 1..4] of T
+                // First range is the outermost dim; subsequent ranges nest inward.
+                let mut ranges: Vec<(Option<(i64, i64)>, Type)> = Vec::new();
+                loop {
+                    let (range, index_type) = self.parse_array_range()?;
+                    ranges.push((range, index_type));
+                    if self.check(Token::Comma) {
                         self.advance();
-                        if let Some(Token::IntegerLiteral(end)) = self.peek() {
-                            let end_val = *end;
-                            self.advance();
-                            range = Some((start_val, end_val));
-                            index_type = Box::new(Type::Simple(SimpleType::Integer));
-                        } else {
-                            index_type = Box::new(Type::Simple(SimpleType::Integer));
-                        }
                     } else {
-                        index_type = Box::new(Type::Simple(SimpleType::Integer));
+                        break;
                     }
-                } else {
-                    index_type = Box::new(Type::Simple(SimpleType::Integer));
                 }
                 self.consume_or_skip(Token::RightBracket, &[Token::Of, Token::Semicolon]);
                 self.consume_or_skip(Token::Of, &[Token::Semicolon]);
-                let element_type = Box::new(self.parse_type()?);
-                Type::Array {
-                    index_type,
-                    element_type,
-                    range,
+                let innermost = Box::new(self.parse_type()?);
+                // Nest from innermost outward. The last parsed range is the innermost
+                // array; the first parsed range is the outermost array. So iterate in
+                // reverse: wrap innermost with the last range, then wrap that with
+                // the previous, … ending with the first (outermost) range.
+                let mut element_type = innermost;
+                for (range, index_type) in ranges.into_iter().rev() {
+                    element_type = Box::new(Type::Array {
+                        index_type: Box::new(index_type),
+                        element_type,
+                        range,
+                    });
+                }
+                match *element_type {
+                    Type::Array { index_type, element_type, range } => Type::Array {
+                        index_type,
+                        element_type,
+                        range,
+                    },
+                    _ => unreachable!("multi-dim parser always produces at least one Array"),
                 }
             }
             Some(Token::LeftParen) => {
@@ -1560,6 +1688,30 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parse one array index range: `lower..upper` (returns Some((lo, hi)))
+    /// or an anonymous index type (returns None range, defaults to integer).
+    /// Used by `parse_type` to handle both single-dim and multi-dim arrays.
+    fn parse_array_range(&mut self) -> Result<(Option<(i64, i64)>, Type), ParseError> {
+        if let Some(Token::IntegerLiteral(start)) = self.peek() {
+            let start_val = *start;
+            self.advance();
+            if self.check(Token::Range) {
+                self.advance();
+                if let Some(Token::IntegerLiteral(end)) = self.peek() {
+                    let end_val = *end;
+                    self.advance();
+                    Ok((Some((start_val, end_val)), Type::Simple(SimpleType::Integer)))
+                } else {
+                    Ok((None, Type::Simple(SimpleType::Integer)))
+                }
+            } else {
+                Ok((None, Type::Simple(SimpleType::Integer)))
+            }
+        } else {
+            Ok((None, Type::Simple(SimpleType::Integer)))
+        }
+    }
+
 }
 
 #[cfg(test)]
@@ -1622,5 +1774,145 @@ end.
         assert_eq!(unit.name, "TestUnit");
         assert_eq!(unit.interface.functions.len(), 1);
         assert_eq!(unit.interface.functions[0].name, "Add");
+    }
+
+    #[test]
+    fn test_parse_multi_dim_array_type() {
+        // Inline multi-dim array type: array[1..3, 1..4] of integer
+        let source = "program T; var m: array[1..3, 1..4] of integer; begin end.";
+        let mut parser = Parser::new(source);
+        let program = parser.parse_program().expect("parse should succeed");
+        let var = &program.block.vars[0];
+        // Outer dim is 1..3, inner is 1..4, element type is integer.
+        match &var.variable_type {
+            Type::Array { range: outer, element_type, .. } => {
+                assert_eq!(*outer, Some((1, 3)), "outer dim range");
+                match element_type.as_ref() {
+                    Type::Array { range: inner, element_type: innermost, .. } => {
+                        assert_eq!(*inner, Some((1, 4)), "inner dim range");
+                        assert_eq!(
+                            **innermost,
+                            Type::Simple(SimpleType::Integer),
+                            "innermost element type"
+                        );
+                    }
+                    other => panic!("expected nested Array, got {:?}", other),
+                }
+            }
+            other => panic!("expected outer Array, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn test_parse_three_dim_array_type() {
+        let source = "program T; var c: array[1..2, 1..2, 1..2] of real; begin end.";
+        let mut parser = Parser::new(source);
+        let program = parser.parse_program().expect("parse should succeed");
+        let var = &program.block.vars[0];
+        // Drill through 3 nested Array types and verify innermost is real.
+        let mut current = &var.variable_type;
+        let mut depth = 0;
+        loop {
+            match current {
+                Type::Array { element_type, .. } => {
+                    depth += 1;
+                    current = element_type;
+                }
+                Type::Simple(SimpleType::Real) => {
+                    assert_eq!(depth, 3, "expected 3 array dims, got {}", depth);
+                    return;
+                }
+                other => panic!("expected nested Array at depth {}, got {:?}", depth, other),
+            }
+        }
+    }
+
+    #[test]
+    fn test_parse_single_dim_array_still_works() {
+        // Regression guard: single-dim array parsing must still produce a flat
+        // Array{...} with the element type being whatever was after `of`.
+        let source = "program T; var a: array[1..10] of integer; begin end.";
+        let mut parser = Parser::new(source);
+        let program = parser.parse_program().expect("parse should succeed");
+        let var = &program.block.vars[0];
+        match &var.variable_type {
+            Type::Array { range, element_type, .. } => {
+                assert_eq!(*range, Some((1, 10)));
+                assert_eq!(**element_type, Type::Simple(SimpleType::Integer));
+            }
+            other => panic!("expected single-dim Array, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn test_parse_class_with_inline_function_body() {
+        // type TFoo = class function F: integer; begin F := 42 end; end;
+        // Verifies the parser accepts inline method bodies inside a type-section
+        // class declaration and stores them in MethodDecl.block.
+        let source = "program T; type TFoo = class function GetValue: integer; begin GetValue := 42 end; end; begin end.";
+        let mut parser = Parser::new(source);
+        let program = parser.parse_program().expect("parse should succeed");
+        let classes = &program.block.classes;
+        assert_eq!(classes.len(), 1);
+        assert_eq!(classes[0].name, "TFoo");
+        assert_eq!(classes[0].methods.len(), 1);
+        assert_eq!(classes[0].methods[0].name, "GetValue");
+        assert!(
+            classes[0].methods[0].block.is_some(),
+            "inline method body should populate MethodDecl.block"
+        );
+    }
+
+    #[test]
+    fn test_parse_class_with_inline_procedure_body() {
+        let source = "program T; type TFoo = class procedure DoIt; begin end; end; begin end.";
+        let mut parser = Parser::new(source);
+        let program = parser.parse_program().expect("parse should succeed");
+        let cls = &program.block.classes[0];
+        assert_eq!(cls.methods.len(), 1);
+        assert_eq!(cls.methods[0].name, "DoIt");
+        assert!(cls.methods[0].block.is_some());
+    }
+
+    #[test]
+    fn test_parse_class_with_inline_constructor_body() {
+        let source = "program T; type TFoo = class constructor Create; begin end; end; begin end.";
+        let mut parser = Parser::new(source);
+        let program = parser.parse_program().expect("parse should succeed");
+        let cls = &program.block.classes[0];
+        assert_eq!(cls.methods.len(), 1);
+        assert_eq!(cls.methods[0].name, "Create");
+        assert!(cls.methods[0].is_constructor);
+        assert!(cls.methods[0].block.is_some());
+    }
+
+    #[test]
+    fn test_parse_class_without_inline_body_keeps_block_none() {
+        // Regression: class decls without inline bodies must still parse, with
+        // block: None on each method.
+        let source = "program T; type TFoo = class function GetValue: integer; end; begin end.";
+        let mut parser = Parser::new(source);
+        let program = parser.parse_program().expect("parse should succeed");
+        let cls = &program.block.classes[0];
+        assert_eq!(cls.methods.len(), 1);
+        assert!(
+            cls.methods[0].block.is_none(),
+            "signature-only decl must not populate block"
+        );
+    }
+
+    #[test]
+    fn test_parse_class_with_field_and_method_body() {
+        // Mixed: a field declaration followed by a method with an inline body.
+        let source = "program T; type TFoo = class X: integer; function GetX: integer; begin GetX := X end; end; begin end.";
+        let mut parser = Parser::new(source);
+        let program = parser.parse_program().expect("parse should succeed");
+        let cls = &program.block.classes[0];
+        assert_eq!(cls.name, "TFoo");
+        assert_eq!(cls.fields.len(), 1);
+        assert_eq!(cls.fields[0].name, "X");
+        assert_eq!(cls.methods.len(), 1);
+        assert_eq!(cls.methods[0].name, "GetX");
+        assert!(cls.methods[0].block.is_some());
     }
 }

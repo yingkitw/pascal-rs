@@ -8,97 +8,161 @@ pascal-rs is a Pascal compiler and interpreter in a single Rust crate. It provid
 
 ```
 pascal-rs/
-├── src/
-│   ├── main.rs                # CLI entry point (compile, run, info, clean)
-│   ├── lib.rs                 # Library root, re-exports
+├── src/                           # 22,278 LoC of Rust across 61 files
+│   ├── main.rs                    # CLI entry point (clap dispatch: 17 subcommands)
+│   ├── lib.rs                     # Library root, re-exports, public API
 │   │
-│   ├── ast.rs                 # Unified AST (Program, Unit, Block, Statement, Expression, Type, ClassDecl)
-│   ├── tokens.rs              # Token definitions (logos) — 100+ tokens incl. OOP keywords
-│   ├── lexer.rs               # Lexer (logos-based, single-quoted strings, all Pascal literals)
-│   ├── error.rs               # ParseError, CompileError types
+│   ├── lexer.rs                   # Lexer (logos-based, single-quoted strings, 100+ tokens)
+│   ├── tokens.rs                  # Token definitions (TokenKind + helpers)
+│   ├── ast.rs                     # Unified AST (Program, Unit, Block, Statement, Expression, Type, ClassDecl)
+│   ├── error.rs                   # Error types: CompilerError, ParseError, CompileResult
+│   ├── enhanced_error.rs          # Diagnostic infrastructure: SourceManager, Diagnostic, ErrorReporter
+│   ├── error_suggestions.rs       # "Did you mean …?" suggestions via strsim
+│   ├── error_conversions.rs       # Error type adapters
 │   │
-│   ├── parser/
-│   │   ├── mod.rs             # Parser core: advance, peek, check, consume, synchronize
-│   │   ├── expression.rs      # Precedence-climbing expression parser (binary, unary, primary)
-│   │   ├── statement.rs       # Statement parser (if, while, for, repeat, case, try, raise, begin/end)
-│   │   └── decl.rs            # Declaration parser (program, unit, const, type, var, function, procedure, class)
+│   ├── parser/                    # Recursive descent parser
+│   │   ├── mod.rs                 # Parser core: advance, peek, check, consume, synchronize
+│   │   ├── expression.rs          # Precedence-climbing expression parser (binary, unary, primary)
+│   │   ├── statement.rs           # Statement parser (if, while, for, repeat, case, try, raise, begin/end)
+│   │   └── decl.rs                # Declaration parser (program, unit, const, type, var, function, procedure, class)
 │   │
-│   ├── interpreter.rs         # Tree-walking interpreter (Value, Scope, built-ins)
-│   ├── interpreter_traits.rs  # Interpreter trait abstractions
-│   ├── interpreter_value.rs   # Value type helpers
-│   ├── interpreter_scope.rs   # Scope management
-│   ├── interpreter_function.rs # Function/procedure execution
+│   ├── interpreter/               # Tree-walking interpreter
+│   │   ├── mod.rs                 # Interpreter core (Interpreter { scopes, functions, … })
+│   │   ├── value.rs               # Value enum + Scope + FunctionValue
+│   │   ├── runtime.rs             # RuntimeEnvironment
+│   │   ├── scoping.rs             # ScopeManager (push/pop/resolution)
+│   │   ├── functions.rs           # UserFunction, FunctionRegistry
+│   │   └── builtins.rs            # BuiltinRegistry + Builtins + create_default_registry
 │   │
-│   ├── optimizer.rs           # Constant folding, dead code elimination, peephole
-│   ├── advanced_optimizer.rs  # CSE, inlining, loop unrolling, strength reduction, tail call
-│   ├── advanced_types.rs      # Generics, type inference, operator overloading
+│   ├── optimizer/                 # Optimization passes (modular pipeline)
+│   │   ├── mod.rs                 # Optimizer (const fold, DCE)
+│   │   ├── passes.rs              # Concrete pass implementations
+│   │   ├── advanced.rs            # CSE, inlining, loop opts, strength reduction
+│   │   └── modular_pipeline.rs    # OptimizationPipeline, OptimizationPass trait
 │   │
-│   ├── unit_codegen.rs        # x86-64 assembly code generation
-│   ├── enhanced_codegen.rs    # Extended code generation helpers
-│   ├── enhanced_ast.rs        # Extended AST types (legacy)
-│   ├── enhanced_tokens.rs     # Extended token definitions (legacy)
+│   ├── unit_codegen.rs            # x86-64 Intel-syntax assembly generation
+│   ├── register_allocator.rs      # Graph-coloring register allocation
 │   │
-│   ├── type_checker.rs        # Type checking and inference
-│   ├── symbol_table.rs        # Symbol table with scope management + function signatures
-│   ├── resolver.rs            # Module symbol resolution
-│   ├── loader.rs              # Module loading and PPU caching (thread-safe)
-│   ├── ppu.rs                 # Precompiled unit file format (bincode)
-│   ├── parallel.rs            # Parallel compilation (rayon)
-│   ├── register_allocator.rs  # Graph-coloring register allocation
-│   ├── simd.rs                # SIMD/vectorization support
-│   ├── mcp_server.rs          # MCP server support
+│   ├── type_checker.rs            # Type validation
+│   ├── symbol_table.rs            # Symbol scope management
+│   ├── optimized_symbol_table.rs  # Fast-path symbol table
+│   ├── advanced_types.rs          # Generics, arrays, records, operator overloading
+│   ├── constant_eval.rs           # Compile-time constant folding
+│   ├── conditional_compile.rs     # {$ifdef}/{$define} directive handling
 │   │
-│   ├── traits/                # Trait definitions for testability
+│   ├── build_system.rs            # Package manager & build system
+│   ├── deps.rs                    # Dependency resolution (path/git/version)
+│   ├── ppu.rs                     # Precompiled unit cache (.ppu format, bincode)
+│   ├── incremental.rs             # SHA-256 cache invalidation
+│   ├── loader.rs                  # Unit / module loader (thread-safe)
+│   ├── parallel.rs                # rayon-based parallel compilation (ParallelConfig, ParallelCompiler, ProgressTracker, CompilationWorker)
+│   │
+│   ├── formatter/                 # Code formatter (`pascal fmt`)
+│   ├── docgen.rs                  # Documentation generator (`pascal doc`)
+│   ├── debugger.rs                # REPL debugger (breakpoints, watch)
+│   ├── leak_check.rs              # Heap leak analysis
+│   ├── repl.rs                    # Interactive read-eval-print loop
+│   ├── ide.rs                     # IDE-facing helpers (completion/hover for LSP)
+│   ├── interfaces.rs              # Interface declaration parsing
+│   ├── reflection.rs              # Runtime type introspection (TypeName())
+│   ├── ffi.rs                     # Foreign function interface
+│   ├── memory_pool.rs             # String interning pool
+│   ├── wasm.rs                    # WebAssembly target scaffolding (WAT skeleton)
+│   ├── profile.rs                 # CPU profiling via pprof (feature-gated)
+│   ├── simd.rs                    # SIMD intrinsics
+│   ├── bench.rs                   # Interpreter benchmark harness
+│   │
+│   ├── lsp_server.rs              # Language server (feature-gated: `--features lsp`)
+│   ├── mcp_server.rs              # MCP server types (feature-gated: `--features mcp`)
+│   │
+│   ├── traits/                    # Public trait abstractions
 │   │   ├── mod.rs
 │   │   ├── lexer.rs
 │   │   ├── parser.rs
 │   │   ├── codegen.rs
 │   │   └── optimizer.rs
-│   └── utils/
+│   └── utils/                     # Helpers (ast_helpers, block, string_utils)
 │       ├── mod.rs
-│       ├── ast_helpers.rs     # binop(), unop(), var(), call(), literal helpers
-│       ├── block.rs           # Block::empty(), Block::with_statements()
-│       └── string_utils.rs    # escape, unescape, case conversion
+│       ├── ast_helpers.rs         # binop(), unop(), var(), call(), literal helpers
+│       ├── block.rs               # Block::empty(), Block::with_statements()
+│       └── string_utils.rs        # escape, unescape, case conversion
 │
-├── examples/                  # Pascal source files (.pas)
-├── tests/                     # Integration + unit test suites
-│   ├── unit/                  # Unit tests (oop, interpreter, parser, codegen, etc.)
-│   └── integration/           # Integration tests
-├── docs/                      # Additional documentation
-├── Cargo.toml
-├── SPEC.md                    # Language and CLI specification
-├── TODO.md                    # Development roadmap
-├── ARCHITECTURE.md            # This file
-└── README.md
+├── tests/                         # 153 integration tests across 18 files
+│   ├── run_example_tests.rs       # 19 example-pipeline tests
+│   ├── run_integration_tests.rs   # 10 end-to-end CLI tests
+│   ├── run_compiler_tests.rs      # 13 codegen tests
+│   ├── run_complex_validation_tests.rs # 9 complex validation tests
+│   ├── run_interpreter_tests.rs   # 30 interpreter tests
+│   ├── run_simple_compiler_tests.rs    # 18 parser tests
+│   ├── run_simple_interpreter_tests.rs # 13 simple interpreter tests
+│   ├── run_type_checker_tests.rs  # 10 type checker tests
+│   ├── run_generics_tests.rs      # 4 generics tests
+│   ├── proptest_lexer.rs          # Property-based lexer fuzzing (2 tests)
+│   ├── proptest_parser.rs         # Property-based parser fuzzing (2 tests)
+│   ├── advanced_features_tests.rs # 8 Object Pascal feature tests
+│   ├── interpreter_edge_cases.rs  # 3 boundary tests
+│   ├── contract_tests.rs          # 3 contract / API tests
+│   ├── basic_test.rs              # 1 smoke test
+│   ├── load_compile_test.rs       # 2 unit loading tests
+│   ├── main_validation.rs         # 1 CLI entry validation
+│   ├── test_harness.rs            # 5 test harness helpers
+│   ├── integration/               # Shared integration test fixtures
+│   └── unit/                      # Shared unit test fixtures
+│
+├── examples/                      # 10 numbered end-to-end .pas programs + extras
+├── stdlib/                        # Standard library units (System, SysUtils, Math, Strings, Classes, Core)
+├── docs/                          # 14 supplementary docs (best practices, fuzz, …)
+├── benches/                       # Criterion benchmarks (interpreter_bench.rs)
+├── editors/                       # Editor integrations (vscode, neovim, emacs, jetbrains)
+├── syntaxes/                      # TextMate grammar (pascal.tmGrammar.json)
+├── runtime/                       # Runtime support (minipas_runtime.{c,h})
+├── Cargo.toml                     # Package metadata + features (lsp, mcp, gui, profile, debug)
+├── Cargo.lock
+├── pascalfmt.toml                 # Default formatter config
+├── Dockerfile                     # Reproducible build container
+├── README.md
+├── LICENSE
+├── ARCHITECTURE.md                # This file
+├── SPEC.md                        # Language and CLI specification
+├── TODO.md                        # Development roadmap
+├── MEMORY.md                      # Institutional knowledge and pattern library
+└── AGENTS.md                      # Agent development loop
 ```
 
 ## Compilation Pipeline
 
 ```
-Source (.pas) → Lexer (tokens.rs) → Parser (parser/) → AST (ast.rs)
+Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
                                                           │
-                                    ┌─────────────────────┼──────────────────┐
-                                    ▼                     ▼                  ▼
-                              Interpreter          Optimizer           Type Checker
-                           (interpreter.rs)    (optimizer.rs)      (type_checker.rs)
-                                    │                     │                  │
-                                    ▼                     ▼                  ▼
-                              Direct Output        Code Generator     Symbol Table
-                                              (unit_codegen.rs)   (symbol_table.rs)
-                                                      │
-                                                      ▼
-                                                Assembly (.s)
+                                  ┌───────────────────────┼────────────────────────┐
+                                  ▼                       ▼                        ▼
+                            Interpreter             Optimizer                 Type Checker
+                         (tree-walking)         (const fold, DCE, CSE,        (basic validation)
+                          Value, Scope,          inlining, strength reduction)
+                          BuiltinRegistry)                │
+                                  │                        │
+                                  ▼                        ▼
+                            Direct Output         Code Generator → x86-64 Assembly (.s)
+                                                  (unit_codegen.rs +
+                                                   register_allocator.rs)
+                                                          │
+                                                          ▼
+                                                  NASM/GCC → binary
+                                                          │
+                                                          ▼
+                                                   PPU cache (bincode)
+                                                   for downstream units
 ```
 
 ## Key Types
 
-### AST (`ast.rs`)
+### AST (`src/ast.rs`)
 - `Program { name, uses, block }` — top-level program
 - `Unit { name, uses, interface, implementation }` — Pascal unit
 - `Block { consts, types, vars, procedures, functions, statements }` — declaration block
-- `Statement` — enum: Assignment, If, While, For, Repeat, Case, ProcedureCall, Block, Try, Raise, etc.
-- `Expression` — enum: Literal, Variable, BinaryOp, UnaryOp, FunctionCall, Inherited, Is, As, etc.
-- `Type` — enum: Simple, Array, Record, Pointer, Alias, Generic, GenericInstance, etc.
+- `Statement` — enum: Assignment, If, While, For, Repeat, Case, ProcedureCall, Block, Try, Raise, Exit, With, Break, etc.
+- `Expression` — enum: Literal, Variable, BinaryOp, UnaryOp, FunctionCall, Inherited, Is, As, ArrayIndex, FieldAccess, etc.
+- `Type` — enum: Simple, Array, Record, Pointer, Alias, Set, Class, Generic, GenericInstance, …
 - `ClassDecl { name, parent, interfaces, fields, methods, properties }` — Object Pascal class
 - `MethodDecl` — method with virtual/override/abstract/constructor/destructor flags
 - `PropertyDecl` — property with read/write specifiers
@@ -106,58 +170,88 @@ Source (.pas) → Lexer (tokens.rs) → Parser (parser/) → AST (ast.rs)
 - `Type::Generic { name, constraints }` and `Type::GenericInstance { base_type, type_arguments }` — generic type parameter and concrete instantiation
 - `ExceptClause { exception_type, variable, body }` — exception handler
 
-### Parser (`parser/`)
+### Lexer (`src/lexer.rs`, `src/tokens.rs`)
+- `Lexer<'a>` — logos-based tokenizer with `SourceLocation` (line/column)
+- 100+ `TokenKind` variants covering keywords, operators, literals, delimiters
+- Single-quoted strings, all Pascal numeric literal forms
+
+### Parser (`src/parser/`)
 - `Parser<'a>` — recursive descent parser with single-token lookahead
 - `parse_program()` → `Program`
 - `parse_unit()` → `Unit`
 - `parse_block()` → `Block` (const, type, var, function, procedure sections)
-- `parse_statement()` → dispatches to if/while/for/repeat/case/try/raise/begin/identifier
+- `parse_statement()` → dispatches to if/while/for/repeat/case/try/raise/with/exit/break/begin/identifier
 - `parse_expression()` → precedence-climbing with binary/unary/primary
 - `parse_class_decl()` → class with visibility sections, methods, properties
 
-### Interpreter (`interpreter.rs`)
-- `Interpreter { scopes, functions, verbose, generic_types }` — interpreter state
-- `Value` — enum: Integer, Real, Boolean, Char, String, Nil
+### Interpreter (`src/interpreter/`)
+- `Interpreter { scopes, functions, builtin_registry, classes, generic_types, … }` — interpreter state
+- `Value` — enum: Integer, Real, Boolean, Char, String, Nil, Array, Record, Object, Set
 - `Scope { variables }` — variable scope with HashMap
-- Generic type registry (`GenericTypeDefinition`) — stores `type TList<T> = array of T;` and instantiates it for `TList<Integer>`
-- Built-in procedures: write, writeln, readln, inc, dec, halt
-- Built-in functions: abs, sqr, sqrt, sin, cos, ln, exp, round, trunc, ord, chr, length, etc.
+- `ScopeManager` — push/pop scope with chain resolution
+- `BuiltinRegistry` — registered built-in procedures and functions (write/writeln/readln/inc/dec/halt/abs/sqr/sqrt/sin/cos/ln/exp/round/trunc/ord/chr/length/copy/concat/pos/upcase/lowercase/inttostr/strtoint/odd/succ/pred/power/setlength/high/low/random/…)
+- `EarlyReturn` — exception-as-control-flow for `exit(value)`
+- Vtable for `virtual`/`override` method dispatch via `find_method_in_hierarchy`
+- `is`/`as` walks inheritance chain
 
-### Code Generator (`unit_codegen.rs`)
+### Code Generator (`src/unit_codegen.rs`)
 - `UnitCodeGenerator` — generates x86-64 Intel-syntax assembly
-- Expression, statement, function/procedure generation
-- Float support (XMM registers), string support (data section)
+- **Stack-frame allocation rule**: each unit-level variable gets a unique stack offset (8, 16, 24, …); never share `rbp - N`
+- Float support (XMM registers), string support (`.data` section)
+- `generate_program` API for top-level compilation
+- `arr[i] := val` emits a placeholder comment and continues (full indexing TBD)
+
+### Optimizer (`src/optimizer/`)
+- `Optimizer` — top-level entry point
+- `OptimizationPass` trait in `modular_pipeline.rs`
+- `OptimizationPipeline` — ordered run of passes
+- Passes: const fold, DCE, CSE, inlining, strength reduction, loop unrolling
+- `-O0` (none) through `-O3` (aggressive)
+
+### Build System (`src/build_system.rs`)
+- `BuildSystem` — coordinates `pascal.toml` manifest, dependency resolution, topological build order
+- `pascal.toml` schema: `[package]`, `[dependencies]`, `[build]`, `[profile.dev]`, `[profile.release]`, `[features]`
+- `pascal.lock` lockfile with SHA-256 source checksums
+- `.pascal/build-cache.json` for incremental compilation
+- `.pascal/deps/<name>` for git deps; `.pascal/registry/<name>-<version>/` for registry cache
+- `PASCAL_PROFILE` and `PASCAL_REGISTRY` env vars override defaults
 
 ## Design Principles
 
-- **DRY**: Shared AST types, utility helpers, `Block::empty()` / `Block::with_statements()`
-- **KISS**: Single crate, simple module boundaries
-- **Testability**: 88 unit tests, trait-based interfaces
-- **Performance**: logos for lexing, rayon for parallel compilation
+- **DRY**: Single unified `ast.rs`; `interpreter/` modularized into value / runtime / scoping / functions / builtins
+- **KISS**: Single crate, simple module boundaries, trait-based extensibility
+- **Testability**: 173 inline unit tests + 170 integration tests + 3 doctests = 346 tests; trait-based interfaces for swappable backends
+- **Performance**: `logos` for lexing, `rayon` for parallel compilation, SHA-256 incremental cache
+- **Mature module policy**: lexer, parser, ast, interpreter/value, optimizer, unit_codegen, build_system are frozen — extend via new modules, don't reshape
 
 ## Dependencies
 
-- `logos` — lexical analysis
-- `clap` — CLI argument parsing
-- `anyhow` / `thiserror` — error handling
-- `serde` / `bincode` — PPU serialization
-- `rayon` / `num_cpus` — parallel compilation
-- `colored` — terminal output
+| Crate | Purpose |
+|---|---|
+| `logos` | Lexer / tokenization |
+| `clap` | CLI argument parsing (derive) |
+| `anyhow` / `thiserror` | Error handling |
+| `serde` / `bincode` / `toml` | Serialization (PPU, manifests, lockfile) |
+| `rayon` / `num_cpus` | Parallel compilation |
+| `colored` | Terminal output styling |
+| `strsim` | "Did you mean …?" suggestions |
+| `sha2` | Lock-file checksums |
+| `rand` | Built-in `random` |
+| `pulldown-cmark` | Markdown rendering (docgen) |
+| `notify` | File-watcher for `--watch` mode |
+| `rmcp` | MCP types (optional, `mcp` feature) |
+| `tower-lsp`, `tokio` | Language server (optional, `lsp` feature) |
+| `cocoa`, `objc` | macOS GUI (optional, `gui` feature) |
+| `gimli` | DWARF debug info (optional, `debug` feature) |
+| `pprof` | CPU profiling flamegraph (optional, `profile` feature) |
 
-## Planned: Web GUI Runtime
-
-```
-Pascal Source → Interpreter → SSE events → React/Carbon Web UI
-                    ↑                              │
-                    └──── user events (POST) ──────┘
-```
-
-- Backend: Rust HTTP server (axum) with SSE streaming
-- Frontend: React + Carbon Design System + TailwindCSS
-- Bridge: interpreter emits GUI commands; user events POST back
+Dev: `assert_cmd`, `predicates`, `tempfile`, `assert_matches`, `proptest`, `criterion`.
 
 ## Related Documentation
 
 - [SPEC.md](./SPEC.md) — Language and CLI specification
-- [TODO.md](./TODO.md) — Development roadmap
-- [README.md](./README.md) — Project introduction
+- [TODO.md](./TODO.md) — Development roadmap and backlog
+- [MEMORY.md](./MEMORY.md) — Institutional knowledge and pattern library
+- [README.md](./README.md) — Project introduction and quick start
+- [AGENTS.md](./AGENTS.md) — Agent development loop
+- [docs/](./docs/) — Supplementary docs (best practices, dependency matrix, language reference, security, testing, threading, interfaces, MCP integration, fuzz testing, migration)

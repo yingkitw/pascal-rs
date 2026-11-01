@@ -1,6 +1,6 @@
 # Multi-Threading Support
 
-**Date**: January 31, 2026  
+**Date**: September 2026 (last reviewed)  
 **Status**: ✅ **IMPLEMENTED**
 
 ---
@@ -409,6 +409,6 @@ The pascal-rs compiler now features robust multi-threading support that:
 
 ---
 
-*Document created: January 31, 2026*  
-*Threading Implementation Version: 1.0*  
-*Tests Passing: 42/42 (100%)*
+*Document created: 2026*  
+*Last reviewed: September 2026 (see `AGENTS.md` loop)*  
+*Tests Passing: 323/323 (167 unit + 153 integration + 3 doctests — see `SPEC.md`)*
