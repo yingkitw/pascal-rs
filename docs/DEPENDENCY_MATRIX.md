@@ -7,7 +7,6 @@
 | serde/toml | 1.0/0.8 | — | Manifest |
 | tower-lsp | 0.20 | `lsp` | Language server |
 | pprof | 0.14 | `profile` | CPU profiling |
-| rmcp | 0.14 | `mcp` | MCP server |
 | cocoa/objc | 0.25/0.2 | `gui` | macOS GUI |
 
 ## Package dependencies (pascal.toml)

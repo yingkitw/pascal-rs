@@ -59,6 +59,6 @@ Generics (basic): `type TList<T> = array of T;` with explicit instantiation `TLi
 
 ## See also
 
-- `examples/` for runnable programs (01_basics through 10_comprehensive)
+- `examples/` for runnable programs (01_basics through 12_inline_class_methods)
 - `SPEC.md` for the full feature status matrix
 - `MEMORY.md` for parser/interpreter implementation notes

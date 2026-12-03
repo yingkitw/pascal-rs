@@ -16,9 +16,9 @@
 use std::fs;
 use std::path::Path;
 
-const EXPECTED_TESTS: usize = 346;
-const EXPECTED_UNIT_TESTS: usize = 173;
-const EXPECTED_INTEGRATION_TESTS: usize = 170;
+const EXPECTED_TESTS: usize = 355;
+const EXPECTED_UNIT_TESTS: usize = 178;
+const EXPECTED_INTEGRATION_TESTS: usize = 174;
 const EXPECTED_DOCTESTS: usize = 3;
 // Documented in the file header; the assertion reads "6 units" by string match,
 // not by comparing this constant. Keep this here as the single source of truth
@@ -138,30 +138,28 @@ fn docs_reference_memory_md() {
 }
 
 #[test]
-fn docs_no_phantom_cli_subcommand() {
-    // README and SPEC must not claim `pascal mcp-server` exists as a CLI subcommand.
-    // It is library-only (`pascal::McpServer`, requires `--features mcp`).
+fn docs_describe_mcp_server_cli() {
+    // `pascal mcp-server` IS a real CLI subcommand (src/main.rs `Commands::McpServer`),
+    // but it requires `--features mcp` and exits 1 without it. README and SPEC must
+    // describe it as a working, feature-gated command — not as "planned" or
+    // "library-only".
     for name in &["README.md", "SPEC.md"] {
         let content = read_root_doc(name);
-        // Allow it to be mentioned in a "Planned" or "library-only" context.
-        // Fail only if it's framed as an existing working CLI command.
+        assert!(
+            content.contains("pascal mcp-server"),
+            "{} should document the `pascal mcp-server` CLI subcommand",
+            name
+        );
         for line in content.lines() {
-            let l = line.trim().to_lowercase();
-            let mentions_mcp_server = l.contains("pascal mcp-server");
-            let working_indicator = l.starts_with("| `")
-                || l.starts_with("| mcp ")
-                || l.contains("✅")
-                || l.contains("working");
-            let allows_phrasing = l.contains("planned")
-                || l.contains("library-only")
-                || l.contains("library only")
-                || l.contains("not yet")
-                || l.contains("not yet wired");
-            if mentions_mcp_server && working_indicator && !allows_phrasing {
-                panic!(
-                    "{} frames `pascal mcp-server` as a working CLI command (line: `{}`). \
-                     It is library-only — use `pascal::McpServer` or `examples/mcp_parallel.rs`.",
-                    name, line
+            let l = line.to_lowercase();
+            if l.contains("pascal mcp-server") {
+                assert!(
+                    l.contains("--features mcp")
+                        || l.contains("mcp` feature")
+                        || l.contains("features = [\"mcp\"]"),
+                    "{} mentions `pascal mcp-server` without noting the `--features mcp` requirement (line: `{}`)",
+                    name,
+                    line
                 );
             }
         }

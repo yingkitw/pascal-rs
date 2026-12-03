@@ -56,8 +56,13 @@ pascal compile program.pas --parallel -O 2
 | `--debug` | `-d` | Generate debug info |
 | `--verbose` | `-v` | Verbose output |
 | `--no-cache` | | Don't use cached PPU files |
+| `-j` / `--parallel` | | Enable parallel compilation |
+| `--threads <N>` | | Number of threads (0 = auto) |
+| `-D` / `--define <SYMBOL>` | | Define symbol for conditional compilation |
+| `--no-ppu` | | Don't generate PPU files |
+| `--target <native\|wasm>` | | Compilation target |
 
-Note: there is no `-j` short flag, no `--no-ppu` flag, no `--asm` long form, and no separate `--optimization` form. Use the names above.
+Note: `-j` is the short form of `--parallel` on `pascal compile`. There is no `--asm` long form (use `-S`) and no separate `--optimization` form (use `-O`).
 
 ### Examples
 
@@ -112,10 +117,10 @@ Model Context Protocol (MCP) provides a standardized way for AI models to intera
 use pascal::{McpServer, McpServerBuilder};
 
 // Create with default configuration
-let server = McpServerBuilder::new().build();
+let mut server = McpServerBuilder::new().build();
 
 // Create with custom configuration
-let server = McpServerBuilder::new()
+let mut server = McpServerBuilder::new()
     .threads(4)
     .parallel_modules(true)
     .parallel_optimization(true)
@@ -526,8 +531,8 @@ cargo doc --open
 
 The pascal-rs compiler provides three powerful interfaces for parallel compilation:
 
-1. **CLI** - Easy command-line usage with `-j` flag
-2. **MCP** - AI-friendly protocol for model integration
+1. **CLI** - Easy command-line usage (`pascal compile --parallel`, `-j`)
+2. **MCP** - `pascal mcp-server` CLI subcommand + AI-friendly protocol for model integration (requires `--features mcp`)
 3. **Library** - Full programmatic control via Rust API
 
 All interfaces share the same high-performance parallel compilation engine with thread-safe operations and comprehensive error handling.

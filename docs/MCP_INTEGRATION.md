@@ -1,7 +1,7 @@
 # MCP Integration (Optional)
 
 **Date**: September 2026 (last reviewed)  
-**Status**: ✅ **OPTIONAL FEATURE — library only**
+**Status**: ✅ **OPTIONAL FEATURE** — `pascal mcp-server` CLI subcommand + library API, both require `--features mcp`
 
 ---
 
@@ -164,7 +164,7 @@ fn main() {
 
 ## Binary Size Impact
 
-The MCP feature does **not** ship an extra CLI subcommand — it's a library API only. Adding `mcp` to your project's `Cargo.toml` enables `pascal::McpServer`, `McpServerBuilder`, `CompileRequest`, `CompileResponse`, `StatusRequest`, and `StatusResponse`. The `rmcp` dependency (and its transitive `chrono`/`schemars`) is only pulled in when you build with `--features mcp` or depend on `pascal` with `features = ["mcp"]`.
+The MCP feature gates the `pascal::mcp_server` module and the `pascal mcp-server` CLI subcommand (both require `--features mcp`). The MCP types are plain `serde` structs — no `rmcp`-style framework is used. Depending on `pascal` with `features = ["mcp"]` enables `pascal::McpServer`, `McpServerBuilder`, `CompileRequest`, `CompileResponse`, `StatusRequest`, and `StatusResponse`.
 
 ---
 
@@ -226,13 +226,13 @@ cargo run --example mcp_parallel --features mcp
 
 ### Without MCP
 
-- [CLI Usage](../README.md#cli-usage)
-- [Library API](./INTERFACES.md#library-api)
+- [CLI Usage](../README.md#usage)
+- [Library API](./INTERFACES.md#3-library-api-interface)
 - [Parallel Compilation](./THREADING.md)
 
 ### With MCP
 
-- [MCP Server API](./INTERFACES.md#mcp-server-interface)
+- [MCP Server API](./INTERFACES.md#2-mcp-server-interface-optional-feature)
 - [MCP Examples](../examples/mcp_parallel.rs)
 
 ---
@@ -289,7 +289,7 @@ cargo run --example mcp_parallel --features mcp
 
 1. **MCP is optional** - Enable with `--features mcp`
 2. **No AI dependency** - Compiler works standalone
-3. **Minimal overhead** - ~100KB binary size increase
+3. **Minimal overhead** - only the `mcp_server` module + `pascal mcp-server` subcommand are gated; MCP types use plain `serde` (see above)
 4. **Full functionality** - All features work without MCP
 5. **AI integration** - MCP provides structured API for AI agents
 

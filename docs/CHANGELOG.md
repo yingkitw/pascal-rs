@@ -9,7 +9,7 @@ All notable changes to pascal-rs are documented here. Versions follow [Semantic 
 - `AGENTS.md` rewritten around the development loop (consult MEMORY.md → TODO → test → harvest → score → research)
 
 ### Changed
-- README/SPEC/ARCHITECTURE/TODO test counts reconciled to actual `cargo test` output (323 tests)
+- README/SPEC/ARCHITECTURE/TODO test counts reconciled to actual `cargo test` output (355 tests)
 
 ## [0.1.8] — 2025
 
@@ -50,4 +50,4 @@ All notable changes to pascal-rs are documented here. Versions follow [Semantic 
 
 ---
 
-Test counts at each release are recorded in `SPEC.md` (current: 323). Run `cargo test` to verify.
+Test counts at each release are recorded in `SPEC.md` (current: 355). Run `cargo test` to verify.

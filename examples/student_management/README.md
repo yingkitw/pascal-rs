@@ -41,10 +41,10 @@ cargo build --release
 
 ### Unit Dependencies:
 - `main.pas` uses `SysUtils`, `Student`, `Course`, `Grades`, `Registry`
-- `Student` uses `SysUtils`, `System`
-- `Course` uses `SysUtils`, `System`
-- `Grades` uses `SysUtils`, `Course`, `System`, `Classes`
-- `Registry` uses `SysUtils`, `Student`, `Course`, `System`, `Classes`
+- `Student` uses `SysUtils`
+- `Course` uses `SysUtils`
+- `Grades` uses `SysUtils`, `Course`
+- `Registry` uses `SysUtils`, `Student`, `Course`
 
 ### Data Structures:
 - Records (TStudent, TCourse, TEnrollment, TGradeStats)

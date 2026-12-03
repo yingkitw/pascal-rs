@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust Edition](https://img.shields.io/badge/Rust-2024-orange.svg)](https://doc.rust-lang.org/edition-guide/rust-2024/index.html)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)](#)
-[![Tests](https://img.shields.io/badge/tests-346_passing-brightgreen.svg)](#-testing)
+[![Tests](https://img.shields.io/badge/tests-355_passing-brightgreen.svg)](#-testing)
 [![GitHub stars](https://img.shields.io/github/stars/yingkitw/pascal-rs.svg?style=social)](https://github.com/yingkitw/pascal-rs/stargazers)
 
 > **TL;DR** — `pascal-rs` is a complete Pascal toolchain in a single Rust binary: a tree-walking interpreter, an x86-64 code generator, and a `cargo`/`npm`-style package manager. Run a `.pas` file with one command, or build a multi-unit project with `pascal.toml`.
@@ -14,7 +14,7 @@
 
 ## What is pascal-rs?
 
-**pascal-rs** is an open-source Pascal compiler and interpreter written in Rust (Rust 2024 edition, edition 1.85+). It targets developers who want a fast, embeddable Pascal runtime without the bulk of Free Pascal or Delphi, and language enthusiasts building their own compiler on a clean, trait-extensible codebase.
+**pascal-rs** is an open-source Pascal compiler and interpreter written in Rust (Rust 2024 edition, MSRV 1.85). It targets developers who want a fast, embeddable Pascal runtime without the bulk of Free Pascal or Delphi, and language enthusiasts building their own compiler on a clean, trait-extensible codebase.
 
 In one binary you get:
 
@@ -28,10 +28,10 @@ In one binary you get:
 
 | Metric | Value |
 |---|---|
-| Source size | ~22,300 lines of Rust across 61 files |
-| Tests | **346 passing** (173 unit + 170 integration + 3 doctests) |
+| Source size | ~22,700 lines of Rust across 61 files |
+| Tests | **355 passing** (178 unit + 174 integration + 3 doctests) |
 | Standard library | 6 units (System, SysUtils, Math, Strings, Classes, Core) |
-| Example programs | 10 validated end-to-end |
+| Example programs | 12 numbered (10 validated end-to-end) |
 | License | Apache-2.0 |
 | Rust edition | 2024 (MSRV 1.85) |
 
@@ -110,9 +110,9 @@ cargo build --release
 | Check | `pascal check` | Parse-only validation, no codegen |
 | Repl | `pascal repl` | Interactive read-eval-print loop |
 | LSP | `pascal lsp` (with `--features lsp`) | Editor language server (completion, hover, diagnostics) |
-| MCP | library API (`pascal::McpServer`, with `--features mcp`) | Model Context Protocol types for embedding in AI tools |
+| MCP | `pascal mcp-server` CLI + library API (`pascal::McpServer`, with `--features mcp`) | Model Context Protocol server for embedding in AI tools |
 | Debug | `pascal debug file.pas` | REPL debugger with breakpoints & watch expressions |
-| Profile | `pascal run --profile out.svg` (with `--features profile`) | CPU flamegraph via `pprof` |
+| Profile | `pascal run --profile --profile-output cpu.svg` (with `--features profile`) | CPU flamegraph via `pprof` |
 | Leak check | `pascal leak-check file.pas` | Detect unreleased heap allocations |
 
 ### Build System
@@ -142,10 +142,10 @@ Constant folding, dead-code elimination, common subexpression elimination, funct
 **Unique advantages over alternatives:**
 
 - **Memory-safe** — written entirely in safe Rust (no `unsafe` blocks in production code)
-- **Single binary** — interpreter, compiler, and package manager in one 3.6 MB executable
+- **Single binary** — interpreter, compiler, and package manager in one ~3 MB executable
 - **Built-in package manager** — no need for an external build tool
 - **Trait-extensible** — every compiler stage is behind a trait, so you can swap lexers/parsers/code generators for your own implementation
-- **Rich test suite** — 346 tests covering lexer, parser, AST, interpreter, optimizer, and code generator
+- **Rich test suite** — 355 tests covering lexer, parser, AST, interpreter, optimizer, and code generator
 
 ---
 
@@ -156,7 +156,7 @@ Constant folding, dead-code elimination, common subexpression elimination, funct
 | **Implementation language** | Rust (memory-safe) | Object Pascal / C | C++ | C |
 | **Interpreter mode** | ✅ Built-in tree-walker | ❌ | ❌ | ❌ |
 | **Package manager** | ✅ Built-in (`pascal.toml`) | ❌ (Lazarus) | ❌ | ❌ |
-| **Test suite** | 346 automated | Large but external | Proprietary | Minimal |
+| **Test suite** | 355 automated | Large but external | Proprietary | Minimal |
 | **Object Pascal** | Subset (classes, exceptions, virtual) | Full | Full | Partial |
 | **Trait-based design** | ✅ | ❌ | ❌ | ❌ |
 | **Error messages** | Line/column, colored, suggestions | Basic | Good | Basic |
@@ -165,7 +165,7 @@ Constant folding, dead-code elimination, common subexpression elimination, funct
 | **Cross-platform** | ✅ (Rust targets) | ✅ | Windows-focused | ✅ |
 | **Active** | ✅ | ✅ | ✅ | ❌ (since 2006) |
 | **License** | Apache-2.0 | LGPL | Commercial | GPL |
-| **Binary size** | 3.6 MB | ~30 MB | ~500 MB | ~10 MB |
+| **Binary size** | ~3 MB | ~30 MB | ~500 MB | ~10 MB |
 | **Build time (cold)** | ~2 min | ~5 min | Varies | ~3 min |
 
 ---
@@ -196,7 +196,7 @@ cargo build --features mcp            # MCP server only
 cargo build --features profile        # CPU profiling
 ```
 
-The default build is minimal (~3.6 MB binary, no GUI/LSP/MCP).
+The default build is minimal (~3 MB binary, no GUI/LSP/MCP code paths enabled).
 
 ---
 
@@ -264,13 +264,15 @@ output = "build"
 | `pascal clean` | Remove build artifacts |
 | `pascal repl` | Interactive REPL |
 | `pascal lsp` | Start language server (with `--features lsp`) |
-| `pascal mcp-server` | _planned_ — MCP server is currently exposed as a Rust API only (`pascal::McpServer`, see `examples/mcp_parallel.rs`) |
+| `pascal mcp-server` | MCP server over stdio (requires `--features mcp`); also available as a Rust API (`pascal::McpServer`, see `examples/mcp_parallel.rs`) |
 | `pascal deps` / `pascal deps --tree` | List or show dependency graph |
 | `pascal debug <file>` | REPL debugger |
 | `pascal leak-check <file>` | Detect unreleased heap values |
 | `pascal bench <file>` | Run interpreter benchmarks |
 
 ### Compile Options
+
+Options below apply to `pascal compile` (and where noted, `pascal run`):
 
 | Option | Description |
 |---|---|
@@ -282,9 +284,14 @@ output = "build"
 | `-d, --debug` | Debug information |
 | `-I, --include <DIR>` | Add unit search path |
 | `--no-cache` | Disable PPU caching |
-| `--parallel` | Parallel compilation |
-| `--threads <N>` | Number of compilation threads |
-| `-t, --target <ARCH>` | Target (`x86_64` or `wasm`) |
+| `--no-ppu` | Don't generate PPU files |
+| `-j, --parallel` | Parallel compilation |
+| `--threads <N>` | Number of compilation threads (0 = auto) |
+| `-D, --define <SYMBOL>` | Define symbol for conditional compilation |
+| `--target <native\|wasm>` | Compilation target (`wasm` emits a `.wat` skeleton) |
+| `--watch` | (`pascal run`) Re-run on file change |
+| `--profile` / `--profile-output <FILE>` | (`pascal run`, `--features profile`) CPU flamegraph |
+| `--leak-check` | (`pascal run`) Report heap objects still in scope |
 
 ---
 
@@ -352,7 +359,7 @@ type
 
 ## Examples
 
-Ten end-to-end validated examples ship in the `examples/` directory:
+Ten end-to-end validated examples (01–10) ship in the `examples/` directory, plus `11_multi_dim_arrays.pas` and `12_inline_class_methods.pas` covering newer parser features:
 
 | # | File | Features Demonstrated |
 |---|------|----------------------|
@@ -486,7 +493,7 @@ Source (.pas) ──► Lexer (logos) ──► Parser (recursive descent) ─�
 
 ```
 pascal-rs/
-├── src/                        # 22,278 LoC of Rust
+├── src/                        # 22,719 lines of Rust
 │   ├── main.rs                 # CLI entry point
 │   ├── lib.rs                  # Library root, re-exports
 │   ├── lexer.rs                # logos-based tokenizer
@@ -525,8 +532,8 @@ pascal-rs/
 │   ├── debugger.rs             # REPL debugger
 │   ├── leak_check.rs           # Heap leak analysis
 │   └── utils/                  # Helpers (ast_helpers, block, string_utils)
-├── tests/                      # 153 integration tests across 18 files
-├── examples/                   # 10 numbered example programs
+├── tests/                      # 174 integration tests across 19 files
+├── examples/                   # 12 numbered example programs + extras
 ├── stdlib/                     # Standard library units (6 units)
 │   ├── System.pas
 │   ├── SysUtils.pas
@@ -534,7 +541,7 @@ pascal-rs/
 │   ├── Strings.pas
 │   ├── Classes.pas
 │   └── core/Core.pas
-├── docs/                       # 14 supplementary documentation files
+├── docs/                       # 15 supplementary documentation files
 ├── editors/                    # Editor integrations (vscode, neovim, emacs, jetbrains)
 ├── syntaxes/                   # TextMate grammar
 ├── benches/                    # Criterion benchmarks
@@ -568,27 +575,28 @@ pascal-rs/
 ## Testing
 
 ```bash
-cargo test                                    # All 346 tests
-cargo test --lib                              # 173 unit tests
+cargo test                                    # All 355 tests
+cargo test --lib                              # 178 unit tests
 cargo test --test run_example_tests           # 19 example pipeline tests
 cargo test --test run_integration_tests       # 10 integration tests
 cargo test --test run_compiler_tests          # 13 codegen tests
 cargo test --test run_complex_validation_tests # 9 complex validation tests
-cargo test --test run_interpreter_tests       # 30 interpreter tests
-cargo test --test run_simple_compiler_tests   # 18 parser tests
+cargo test --test run_interpreter_tests       # 38 interpreter tests
+cargo test --test run_simple_compiler_tests   # 22 parser tests
 cargo test --test run_simple_interpreter_tests # 13 simple interpreter tests
 cargo test --test run_type_checker_tests      # 10 type checker tests
+cargo test --test docs_sync                   # 9 doc-consistency tests
 cargo test --doc                              # 3 doctests
 ```
 
 ### Test Breakdown
 
 ```
-Library unit tests            173
-Integration tests             170
+Library unit tests            178
+Integration tests             174
 Doc tests                       3
 ─────────────────────────────────
-Total                         346 (all passing)
+Total                         355 (all passing)
 ```
 
 ### Proptest Fuzzing
@@ -615,7 +623,7 @@ Cold release build of a 50-line Fibonacci program on Apple M1:
 | Codegen | ~0.4 ms |
 | **Total interpreter** | **~1.5 ms** |
 
-Wall time of `cargo test` (full suite, 346 tests): **~3.5 s** on M1.
+Wall time of `cargo test` (full suite, 355 tests): a few seconds on M1.
 
 ---
 
@@ -647,7 +655,7 @@ Yes, with the `lsp` feature: `cargo build --features lsp && pascal lsp`. The ser
 
 ### Does pascal-rs work with AI coding assistants?
 
-Partially. The `mcp` feature enables a Rust API (`pascal::McpServer`, `McpServerBuilder`, `CompileRequest`, `CompileResponse`, `StatusRequest`, `StatusResponse`) you can embed in your own tooling. A standalone `pascal mcp-server` CLI subcommand is not yet wired up — see `examples/mcp_parallel.rs` for a working binary example.
+Yes. Build with the `mcp` feature and run `pascal mcp-server` to serve compile/status requests over stdio, or embed the Rust API (`pascal::McpServer`, `McpServerBuilder`, `CompileRequest`, `CompileResponse`, `StatusRequest`, `StatusResponse`) in your own tooling — see `examples/mcp_parallel.rs` for a working binary example.
 
 ### Can I use pascal-rs in production?
 
@@ -737,5 +745,5 @@ If you use pascal-rs in research or academic work, please cite:
 ---
 
 <p align="center">
-  <strong>Made with Rust</strong> — 346 tests passing · Standard Pascal + Object Pascal subset · Compiler + Interpreter + Package Manager
+  <strong>Made with Rust</strong> — 355 tests passing · Standard Pascal + Object Pascal subset · Compiler + Interpreter + Package Manager
 </p>

@@ -10,36 +10,40 @@ This document describes the pascal-rs dependency tree and notable transitive dep
 | anyhow | Application-level error handling |
 | thiserror | Custom error types |
 | logos | Lexer / tokenization |
-| serde, toml | Manifest and config serialization |
+| serde, serde_json, toml | Manifest, config, and MCP-type serialization |
 | bincode | Binary serialization (PPU) |
 | rayon | Parallel compilation |
-| rmcp | MCP server (when `mcp` feature enabled) |
 | sha2 | Checksums for lock file |
 | colored | CLI output styling |
 | num_cpus | Parallel thread count |
+| strsim | "Did you mean …?" error suggestions |
+| pulldown-cmark | Markdown rendering (`pascal doc`) |
+| notify | File watcher (`pascal run --watch`) |
+| rand | Built-in `random` |
 
 ## Optional Dependencies (Feature-Gated)
 
 | Feature | Crates | Purpose |
 |---------|--------|---------|
-| `lsp` | tower-lsp, tokio, serde_json | Language Server Protocol |
+| `lsp` | tower-lsp, tokio | Language Server Protocol |
+| `async` | tokio | Async module loading trait |
 | `gui` | cocoa, objc | macOS native GUI |
 | `debug` | gimli | Debug information |
 | `profile` | pprof | CPU profiling; `pascal run --profile` writes flamegraph.svg |
+| `mcp` | — (no extra crates; gates `src/mcp_server.rs` + `pascal mcp-server`) | MCP server |
 | `full` | lsp + mcp + gui | All optional features |
 
 ## Transitive Dependencies (Notable)
 
-- **chrono** (via rmcp, schemars): Date/time handling. Used for MCP and JSON schema.
-- **iana-time-zone** (via chrono): Time zone detection. Adds `wasm-bindgen` and `js-sys` only for `target_arch = "wasm32"`; not compiled for native builds.
-- **uuid** (via debugid, symbolic-common when `debug` feature enabled): UUID generation for debug IDs.
+- **uuid** (via `debugid` ← `symbolic-common` ← `symbolic-demangle` ← `inferno` ← `pprof`): UUID generation for debug IDs; only compiled with the `profile` feature.
+- **addr2line / object / gimli 0.32** (via `backtrace`): DWARF unwinding for panic backtraces.
 
 ## wasm-bindgen
 
 `wasm-bindgen` appears in `Cargo.lock` as a transitive dependency of:
-- chrono (for wasm32 target)
-- iana-time-zone (for wasm32 target)
+- getrandom (for wasm32 target; pulled by `rand`)
 - uuid (for wasm32 target)
+- plotters (for wasm32 target; `criterion` dev-dependency only)
 
 These are **target-specific**: when building for native targets (e.g. x86_64-apple-darwin), wasm-bindgen is not compiled. It remains in the lock file because Cargo resolves the full dependency graph for all possible targets.
 

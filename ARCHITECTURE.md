@@ -8,8 +8,8 @@ pascal-rs is a Pascal compiler and interpreter in a single Rust crate. It provid
 
 ```
 pascal-rs/
-├── src/                           # 22,278 LoC of Rust across 61 files
-│   ├── main.rs                    # CLI entry point (clap dispatch: 17 subcommands)
+├── src/                           # 22,719 lines of Rust across 61 files
+│   ├── main.rs                    # CLI entry point (clap dispatch: 18 subcommands)
 │   ├── lib.rs                     # Library root, re-exports, public API
 │   │
 │   ├── lexer.rs                   # Lexer (logos-based, single-quoted strings, 100+ tokens)
@@ -87,13 +87,13 @@ pascal-rs/
 │       ├── block.rs               # Block::empty(), Block::with_statements()
 │       └── string_utils.rs        # escape, unescape, case conversion
 │
-├── tests/                         # 153 integration tests across 18 files
+├── tests/                         # 174 integration tests across 19 files
 │   ├── run_example_tests.rs       # 19 example-pipeline tests
 │   ├── run_integration_tests.rs   # 10 end-to-end CLI tests
 │   ├── run_compiler_tests.rs      # 13 codegen tests
 │   ├── run_complex_validation_tests.rs # 9 complex validation tests
-│   ├── run_interpreter_tests.rs   # 30 interpreter tests
-│   ├── run_simple_compiler_tests.rs    # 18 parser tests
+│   ├── run_interpreter_tests.rs   # 38 interpreter tests
+│   ├── run_simple_compiler_tests.rs    # 22 parser tests
 │   ├── run_simple_interpreter_tests.rs # 13 simple interpreter tests
 │   ├── run_type_checker_tests.rs  # 10 type checker tests
 │   ├── run_generics_tests.rs      # 4 generics tests
@@ -106,17 +106,16 @@ pascal-rs/
 │   ├── load_compile_test.rs       # 2 unit loading tests
 │   ├── main_validation.rs         # 1 CLI entry validation
 │   ├── test_harness.rs            # 5 test harness helpers
-│   ├── integration/               # Shared integration test fixtures
-│   └── unit/                      # Shared unit test fixtures
+│   ├── docs_sync.rs               # 9 doc-consistency tests (test counts, CLI surface)
 │
-├── examples/                      # 10 numbered end-to-end .pas programs + extras
+├── examples/                      # 12 numbered end-to-end .pas programs + extras
 ├── stdlib/                        # Standard library units (System, SysUtils, Math, Strings, Classes, Core)
-├── docs/                          # 14 supplementary docs (best practices, fuzz, …)
+├── docs/                          # 15 supplementary docs (best practices, fuzz, …)
 ├── benches/                       # Criterion benchmarks (interpreter_bench.rs)
 ├── editors/                       # Editor integrations (vscode, neovim, emacs, jetbrains)
 ├── syntaxes/                      # TextMate grammar (pascal.tmGrammar.json)
 ├── runtime/                       # Runtime support (minipas_runtime.{c,h})
-├── Cargo.toml                     # Package metadata + features (lsp, mcp, gui, profile, debug)
+├── Cargo.toml                     # Package metadata + features (lsp, mcp, gui, profile, debug, async, full)
 ├── Cargo.lock
 ├── pascalfmt.toml                 # Default formatter config
 ├── Dockerfile                     # Reproducible build container
@@ -220,7 +219,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 - **DRY**: Single unified `ast.rs`; `interpreter/` modularized into value / runtime / scoping / functions / builtins
 - **KISS**: Single crate, simple module boundaries, trait-based extensibility
-- **Testability**: 173 inline unit tests + 170 integration tests + 3 doctests = 346 tests; trait-based interfaces for swappable backends
+- **Testability**: 178 inline unit tests + 174 integration tests + 3 doctests = 355 tests; trait-based interfaces for swappable backends
 - **Performance**: `logos` for lexing, `rayon` for parallel compilation, SHA-256 incremental cache
 - **Mature module policy**: lexer, parser, ast, interpreter/value, optimizer, unit_codegen, build_system are frozen — extend via new modules, don't reshape
 
@@ -231,7 +230,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `logos` | Lexer / tokenization |
 | `clap` | CLI argument parsing (derive) |
 | `anyhow` / `thiserror` | Error handling |
-| `serde` / `bincode` / `toml` | Serialization (PPU, manifests, lockfile) |
+| `serde` / `serde_json` / `bincode` / `toml` | Serialization (PPU, manifests, lockfile, MCP types) |
 | `rayon` / `num_cpus` | Parallel compilation |
 | `colored` | Terminal output styling |
 | `strsim` | "Did you mean …?" suggestions |
@@ -239,7 +238,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `rand` | Built-in `random` |
 | `pulldown-cmark` | Markdown rendering (docgen) |
 | `notify` | File-watcher for `--watch` mode |
-| `rmcp` | MCP types (optional, `mcp` feature) |
 | `tower-lsp`, `tokio` | Language server (optional, `lsp` feature) |
 | `cocoa`, `objc` | macOS GUI (optional, `gui` feature) |
 | `gimli` | DWARF debug info (optional, `debug` feature) |

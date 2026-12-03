@@ -1,12 +1,12 @@
 # Test Suite
 
-pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integration tests** under `tests/`, **property-based fuzzing** with `proptest`, and **Criterion benchmarks** under `benches/`. Total: **323 passing** as of v0.1.8 (167 unit + 153 integration + 3 doctests).
+pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integration tests** under `tests/`, **property-based fuzzing** with `proptest`, and **Criterion benchmarks** under `benches/`. Total: **355 passing** (178 unit + 174 integration + 3 doctests), enforced across the root docs by `tests/docs_sync.rs`.
 
 ## Test Counts (verified by `cargo test`)
 
-### Library unit tests (`src/lib.rs`)
+### Library unit tests (`src/`, `#[cfg(test)] mod tests`)
 
-167 inline tests, organized by module:
+178 inline tests, organized by module:
 
 | Module area | Notes |
 |---|---|
@@ -28,18 +28,19 @@ pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integ
 | `wasm.rs`, `simd.rs`, `profile.rs`, `memory_pool.rs` | target / runtime primitives |
 | `traits/`, `utils/` | trait abstractions, AST helpers |
 
-### Integration tests (`tests/*.rs`, 153 total)
+### Integration tests (`tests/*.rs`, 174 total across 19 files)
 
 | Test file | Count | Coverage |
 |---|---|---|
 | `run_example_tests.rs` | 19 | Full pipeline for `examples/01..10` + extras |
-| `run_interpreter_tests.rs` | 30 | Interpreter end-to-end |
-| `run_simple_compiler_tests.rs` | 18 | Parser-only smoke tests |
+| `run_interpreter_tests.rs` | 38 | Interpreter end-to-end |
+| `run_simple_compiler_tests.rs` | 22 | Parser-only smoke tests |
 | `run_compiler_tests.rs` | 13 | x86-64 codegen output |
 | `run_simple_interpreter_tests.rs` | 13 | Simple interpreter smoke tests |
 | `run_integration_tests.rs` | 10 | CLI surface (compile / run / check / fmt) |
 | `run_type_checker_tests.rs` | 10 | Type validation |
 | `run_complex_validation_tests.rs` | 9 | Complex programs (classes, generics, exceptions) |
+| `docs_sync.rs` | 9 | Doc-consistency: test counts, CLI surface, stdlib count |
 | `advanced_features_tests.rs` | 8 | Object Pascal features |
 | `test_harness.rs` | 5 | Test runner helpers (`BenchmarkResult`, `TestConfig`, etc.) |
 | `run_generics_tests.rs` | 4 | Generic type instantiation |
@@ -50,7 +51,7 @@ pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integ
 | `main_validation.rs` | 1 | CLI entry validation |
 | `proptest_lexer.rs` | 2 | Property-based lexer fuzzing |
 | `proptest_parser.rs` | 2 | Property-based parser fuzzing |
-| **Total integration** | **153** | |
+| **Total integration** | **174** | |
 
 ### Doctests (`cargo test --doc`)
 
@@ -59,10 +60,11 @@ pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integ
 ## How Tests Are Run
 
 ```bash
-cargo test                                # All 323 tests
-cargo test --lib                          # 167 unit tests
+cargo test                                # All 355 tests
+cargo test --lib                          # 178 unit tests
 cargo test --test run_example_tests        # One integration file
 cargo test --test proptest_lexer          # One proptest file
+cargo test --test docs_sync               # Doc-consistency tests
 cargo test --doc                          # 3 doctests
 cargo test --examples                     # Examples compile + run
 
@@ -76,7 +78,7 @@ cargo bench --bench interpreter_bench     # Run interpreter benchmark
 - **Integration tests**: one file per concern (interpreter / codegen / parser / type checker / etc.). Use `assert_cmd` + `predicates` for CLI smoke tests.
 - **Property tests** (`proptest`): live in `tests/proptest_lexer.rs` and `tests/proptest_parser.rs`. Use `proptest!` macros; shrinking is on by default. A regression corpus lives at `tests/proptest_parser.proptest-regressions`.
 - **Benchmarks**: Criterion benchmarks under `benches/interpreter_bench.rs`.
-- **Fixtures**: shared `.pas` files for integration tests live under `tests/integration/` and `tests/unit/`.
+- **Fixtures**: shared `.pas` fixtures for integration tests live inline in the `tests/*.rs` target that uses them (via `include_str!`).
 
 ## Adding a Test
 
@@ -88,7 +90,7 @@ cargo bench --bench interpreter_bench     # Run interpreter benchmark
 
 ## Updating Test Counts
 
-Test counts in `README.md`, `SPEC.md`, `TODO.md`, and `AGENTS.md` must agree with the actual `cargo test` output. Update all four (and `ARCHITECTURE.md` if it has a count) whenever you add or remove tests. The mathr sibling project enforces this via `tests/docs_sync.rs`; see `TODO.md` for the corresponding item in pascal-rs.
+Test counts in `README.md`, `SPEC.md`, `TODO.md`, `ARCHITECTURE.md`, and `MEMORY.md` must agree with the actual `cargo test` output. `tests/docs_sync.rs` fails the suite if they drift — update all five docs **and** its `EXPECTED_*` constants together whenever you add or remove tests.
 
 ## Coverage
 

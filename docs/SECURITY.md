@@ -17,7 +17,7 @@ Include:
 
 ## Dependency scanning
 
-CI runs `cargo audit` on every push. Run locally:
+There is no CI pipeline configured yet (`.github/workflows/` does not exist). Run the audit locally before merging dependency changes:
 
 ```bash
 cargo install cargo-audit

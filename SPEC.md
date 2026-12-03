@@ -33,7 +33,7 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `pascal deps [--tree]` | Show project dependencies / graph | ✅ Working |
 | `pascal bench <file> [-n iters] [-v]` | Run interpreter benchmarks | ✅ Working |
 | `pascal leak-check <file> [--strict] [-v]` | Static heap leak analysis | ✅ Working |
-| `pascal mcp-server` | **Planned** — MCP server is currently exposed as a Rust API (`pascal::McpServer`, with `--features mcp`); see `examples/mcp_parallel.rs` | ⚠️ Library-only |
+| `pascal mcp-server` | MCP server over stdio (requires `--features mcp`); library API also available (`pascal::McpServer`) — see `examples/mcp_parallel.rs` | ✅ Working |
 
 ### Global Flags
 
@@ -47,9 +47,14 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `-d, --debug` | Debug information |
 | `-I, --include <DIR>` | Add unit search path |
 | `--no-cache` | Disable PPU caching |
-| `--parallel` | Parallel compilation |
+| `--parallel` / `-j` | Parallel compilation (`pascal compile`) |
 | `--threads <N>` | Number of compilation threads (0 = auto) |
-| `-t, --target <x86_64\|wasm>` | Codegen target |
+| `-D, --define <SYMBOL>` | Define symbol for conditional compilation |
+| `--no-ppu` | Don't generate PPU files (`pascal compile`) |
+| `--target <native\|wasm>` | Codegen target (`wasm` emits `.wat`) |
+| `--watch` | Re-run on file change (`pascal run`) |
+| `--profile` / `--profile-output <FILE>` | CPU flamegraph (`pascal run`, `--features profile`) |
+| `--leak-check` | Heap leak report (`pascal run`) |
 
 ---
 
@@ -64,7 +69,7 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `boolean` | ✅ | ✅ | ✅ |
 | `char` | ✅ | ✅ | ⚠️ partial |
 | `string` | ✅ | ✅ | ✅ |
-| `array` (dynamic, multi-dim via chained indexing `arr[i][j]`) | ✅ | ✅ | ⚠️ partial |
+| `array` (dynamic, multi-dim via `arr[i][j]` or `arr[i, j]`) | ✅ | ✅ | ⚠️ partial |
 | `record ... end` | ✅ | ✅ | ⚠️ partial |
 | `set of T` | ✅ | ✅ | ❌ |
 | `enum` | ✅ | ✅ | ❌ |
@@ -211,26 +216,27 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 | Category | Count | Status |
 |----------|-------|--------|
-| Library unit tests (`src/lib.rs`) | 167 | ✅ All passing |
+| Library unit tests (`src/`, `#[cfg(test)]`) | 178 | ✅ All passing |
 | `run_example_tests` | 19 | ✅ All passing |
-| `run_integration_tests` | 10 | ✅ All passing |
+| `run_interpreter_tests` | 38 | ✅ All passing |
+| `run_simple_compiler_tests` (parser) | 22 | ✅ All passing |
 | `run_compiler_tests` (codegen) | 13 | ✅ All passing |
-| `run_complex_validation_tests` | 9 | ✅ All passing |
-| `run_interpreter_tests` | 30 | ✅ All passing |
-| `run_simple_compiler_tests` (parser) | 18 | ✅ All passing |
 | `run_simple_interpreter_tests` | 13 | ✅ All passing |
+| `run_integration_tests` | 10 | ✅ All passing |
 | `run_type_checker_tests` | 10 | ✅ All passing |
-| `run_generics_tests` | 4 | ✅ All passing |
+| `run_complex_validation_tests` | 9 | ✅ All passing |
+| `docs_sync` | 9 | ✅ All passing |
 | `advanced_features_tests` | 8 | ✅ All passing |
-| `interpreter_edge_cases` | 3 | ✅ All passing |
-| `contract_tests` | 3 | ✅ All passing |
-| `load_compile_test` | 2 | ✅ All passing |
-| `main_validation` | 1 | ✅ All passing |
 | `test_harness` | 5 | ✅ All passing |
+| `run_generics_tests` | 4 | ✅ All passing |
+| `contract_tests` | 3 | ✅ All passing |
+| `interpreter_edge_cases` | 3 | ✅ All passing |
+| `load_compile_test` | 2 | ✅ All passing |
 | `basic_test` | 1 | ✅ All passing |
+| `main_validation` | 1 | ✅ All passing |
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **346** | **✅ All passing** |
+| **Total** | **355** | **✅ All passing** |
 
-Run with `cargo test`. Test counts are enforced by `cargo test` output, not by a separate sync test (see TODO for adding `tests/docs_sync.rs`).
+Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.

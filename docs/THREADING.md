@@ -411,4 +411,4 @@ The pascal-rs compiler now features robust multi-threading support that:
 
 *Document created: 2026*  
 *Last reviewed: September 2026 (see `AGENTS.md` loop)*  
-*Tests Passing: 323/323 (167 unit + 153 integration + 3 doctests — see `SPEC.md`)*
+*Tests Passing: 355/355 (178 unit + 174 integration + 3 doctests — see `SPEC.md`)*

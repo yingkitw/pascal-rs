@@ -21,4 +21,4 @@ There's no first-party JetBrains plugin. Use the generic **LSP Support** plugin 
 - Hover (symbol documentation)
 - Diagnostics (parse / type errors on save / change)
 
-See [../DEVELOPMENT.md](../DEVELOPMENT.md) for more on the LSP build, and [../../ARCHITECTURE.md](../../ARCHITECTURE.md) for the parser surface that drives completions.
+See [../../docs/DEVELOPMENT.md](../../docs/DEVELOPMENT.md) for more on the LSP build, and [../../ARCHITECTURE.md](../../ARCHITECTURE.md) for the parser surface that drives completions.

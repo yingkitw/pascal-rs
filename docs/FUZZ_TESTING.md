@@ -7,8 +7,7 @@ pascal-rs has **property-based fuzzing** wired up via `proptest` (`tests/proptes
 ```bash
 cargo test --test proptest_lexer
 cargo test --test proptest_parser
-# Regression corpus:
-cargo test --test proptest_parser -- --persist
+# Failing cases are auto-persisted to tests/proptest_*.proptest-regressions/
 ls tests/proptest_parser.proptest-regressions/
 ```
 
