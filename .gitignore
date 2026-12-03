@@ -115,3 +115,4 @@ profile/
 
 # Agent development loop (not for distribution)
 AGENTS.md
+MEMORY.md
