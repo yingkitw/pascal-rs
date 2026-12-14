@@ -18,7 +18,7 @@ pub use functions::*;
 mod builtins;
 pub use builtins::*;
 
-use crate::ast::{Block, Expr, ForDirection, Literal, MethodDecl, Program, Stmt, ClassDecl, Type, SimpleType};
+use crate::ast::{Block, Expr, ForDirection, Literal, MethodDecl, MethodSpecifier, Program, PropertyDecl, Stmt, ClassDecl, Type, SimpleType};
 use crate::advanced_types::{GenericTypeDefinition, OperatorRegistry, OperatorOverload, OverloadableOperator};
 use anyhow::Result;
 use std::collections::HashMap;
@@ -111,12 +111,15 @@ impl Interpreter {
                     return Err(e);
                 }
             };
-            // `obj.Method` with no argument list: dispatch when `member` is a
-            // method and not a field of the receiver object.
+            // `obj.Member` with no argument list: dispatch properties and
+            // parameterless methods when `member` is not a field.
             if let Value::Object { class_name, fields, .. } = &recv_val
                 && !fields.contains_key(&member.to_lowercase())
             {
                 let class_name = class_name.clone();
+                if let Some((_, prop)) = self.find_property_ctx(&class_name, member) {
+                    return self.read_property(&recv_val, &class_name, &prop, Some(recv));
+                }
                 if let Some((decl_class, method)) = self.find_method_ctx(&class_name, member)
                     && method.block.is_some()
                 {
@@ -179,6 +182,16 @@ impl Interpreter {
 
     /// Assign to a variable or a dotted record/object field path (e.g. `a.b := ...`).
     fn assign_variable(&mut self, name: &str, value: Value) -> Result<()> {
+        // Property write: `obj.Prop := v` where `Prop` declares a write accessor.
+        if let Some((recv, member)) = name.rsplit_once('.')
+            && let Ok(recv_val) = self.eval_variable(recv)
+            && let Value::Object { class_name, .. } = &recv_val
+        {
+            let class_name = class_name.clone();
+            if let Some((_, prop)) = self.find_property_ctx(&class_name, member) {
+                return self.write_property(&recv_val, &class_name, &prop, value, Some(recv));
+            }
+        }
         if let Some((base, rest)) = name.split_once('.') {
             if base.eq_ignore_ascii_case("self") {
                 if let Some(obj) = self.method_self.last_mut() {
@@ -1239,6 +1252,108 @@ impl Interpreter {
             current = class.parent.clone()?;
         }
         None
+    }
+
+    /// Find a property by name, walking the inheritance chain like `find_method_ctx`.
+    /// Returns `(declaring_class_name, property)`.
+    fn find_property_ctx(&self, class_name: &str, prop_name: &str) -> Option<(String, PropertyDecl)> {
+        let mut current = class_name.to_string();
+        let mut seen = std::collections::HashSet::new();
+        while seen.insert(current.to_lowercase()) {
+            let class = self.find_class(&current)?;
+            if let Some(p) = class
+                .properties
+                .iter()
+                .find(|p| p.name.eq_ignore_ascii_case(prop_name))
+            {
+                return Some((class.name.clone(), p.clone()));
+            }
+            current = class.parent.clone()?;
+        }
+        None
+    }
+
+    /// Resolve a read/write specifier name: the parser can't tell fields from
+    /// methods, so prefer a same-named field and fall back to a method call.
+    fn specifier_name(spec: &MethodSpecifier) -> &str {
+        match spec {
+            MethodSpecifier::Field(n) | MethodSpecifier::Method(n) => n,
+        }
+    }
+
+    /// Read a property through its `read` specifier: a field name reads the
+    /// field directly; a method name invokes the getter on the receiver.
+    fn read_property(
+        &mut self,
+        recv_val: &Value,
+        class_name: &str,
+        prop: &PropertyDecl,
+        writeback: Option<&str>,
+    ) -> Result<Value> {
+        match prop.read_specifier.as_ref() {
+            Some(spec) => {
+                let name = Self::specifier_name(spec);
+                if let Value::Object { fields, .. } = recv_val
+                    && fields.contains_key(&name.to_lowercase())
+                {
+                    return Ok(Self::read_field_path(recv_val, name));
+                }
+                let (decl_class, method) = self.find_method_ctx(class_name, name).ok_or_else(|| {
+                    anyhow::anyhow!("property '{}' read accessor '{}' not found", prop.name, name)
+                })?;
+                let (result, _) = self.invoke_method(
+                    recv_val.clone(),
+                    &method,
+                    &[],
+                    writeback,
+                    &decl_class,
+                )?;
+                Ok(result)
+            }
+            None => Err(anyhow::anyhow!("property '{}' has no read accessor", prop.name)),
+        }
+    }
+
+    /// Write a property through its `write` specifier: a field name writes the
+    /// field directly; a method name invokes the setter with the value.
+    fn write_property(
+        &mut self,
+        recv_val: &Value,
+        class_name: &str,
+        prop: &PropertyDecl,
+        value: Value,
+        writeback: Option<&str>,
+    ) -> Result<()> {
+        match prop.write_specifier.as_ref() {
+            Some(spec) => {
+                let name = Self::specifier_name(spec);
+                if let Value::Object { fields, .. } = recv_val
+                    && fields.contains_key(&name.to_lowercase())
+                {
+                    let mut obj = recv_val.clone();
+                    Self::write_field_path(&mut obj, name, value);
+                    if let Some(path) = writeback {
+                        self.assign_variable(path, obj)?;
+                    }
+                    return Ok(());
+                }
+                let (decl_class, method) = self.find_method_ctx(class_name, name).ok_or_else(|| {
+                    anyhow::anyhow!("property '{}' write accessor '{}' not found", prop.name, name)
+                })?;
+                let (_, final_self) = self.invoke_method(
+                    recv_val.clone(),
+                    &method,
+                    &[value],
+                    None,
+                    &decl_class,
+                )?;
+                if let Some(path) = writeback {
+                    self.assign_variable(path, final_self)?;
+                }
+                Ok(())
+            }
+            None => Err(anyhow::anyhow!("property '{}' has no write accessor", prop.name)),
+        }
     }
 
     /// Dispatch an `inherited [Member][(args)]` call: resolves `member` (or the

@@ -441,3 +441,59 @@ end.
     let err = interp.run_program(&program).expect_err("should fail");
     assert!(format!("{:?}", err).contains("inherited"));
 }
+
+#[test]
+fn test_property_method_accessors() {
+    let src = r#"
+program PropDemo;
+type
+  TTemp = class
+    FValue: integer;
+    constructor Init(v: integer);
+    begin FValue := v; end;
+    property Value: integer read GetValue write SetValue;
+    function GetValue: integer;
+    begin GetValue := FValue; end;
+    procedure SetValue(v: integer);
+    begin FValue := v * 2; end;
+  end;
+var
+  t: TTemp;
+  r1, r2: integer;
+begin
+  t := TTemp.Init(21);
+  r1 := t.Value;
+  t.Value := 5;
+  r2 := t.Value;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("r1"), Some(Value::Integer(21)));
+    assert_eq!(interp.get_variable_value("r2"), Some(Value::Integer(10)));
+}
+
+#[test]
+fn test_property_field_access_and_self() {
+    let src = r#"
+program PropField;
+type
+  TDirect = class
+    FVal: integer;
+    property Val: integer read FVal write FVal;
+    constructor Init;
+    begin FVal := 7; end;
+    procedure Bump;
+    begin self.Val := self.Val + 1; end;
+  end;
+var
+  d: TDirect;
+  r: integer;
+begin
+  d := TDirect.Init;
+  d.Bump;
+  r := d.Val;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("r"), Some(Value::Integer(8)));
+}

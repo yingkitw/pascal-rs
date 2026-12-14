@@ -1142,10 +1142,11 @@ impl<'a> Parser<'a> {
         let mut write_specifier = None;
         let default_value = None;
 
-        // Parse read/write/default specifiers
+        // Parse read/write/default specifiers (`read`/`write` are keyword
+        // tokens, not identifiers).
         loop {
             match self.peek() {
-                Some(Token::Identifier(s)) if s == "read" => {
+                Some(Token::Read) => {
                     self.advance();
                     if let Some(Token::Identifier(getter)) = self.peek() {
                         let getter = getter.clone();
@@ -1153,7 +1154,7 @@ impl<'a> Parser<'a> {
                         read_specifier = Some(MethodSpecifier::Field(getter));
                     }
                 }
-                Some(Token::Identifier(s)) if s == "write" => {
+                Some(Token::Write) => {
                     self.advance();
                     if let Some(Token::Identifier(setter)) = self.peek() {
                         let setter = setter.clone();

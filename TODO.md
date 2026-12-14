@@ -4,13 +4,13 @@
 
 ## Current Status
 
-**365 tests passing** (178 unit + 184 integration + 3 doctests). Build clean.
+**367 tests passing** (178 unit + 186 integration + 3 doctests). Build clean.
 
 ### Codebase scorecard (2026-09-16)
 
 | Dimension | Score | Evidence |
 |---|---|---|
-| Correctness & coverage | **5/5** | `cargo test` green 365/365 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
+| Correctness & coverage | **5/5** | `cargo test` green 367/367 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
 | Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution all match Pascal semantics; no FPC conformance test suite yet |
 | Maintainability | **3/5** | no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing; doc-test sync enforced by `tests/docs_sync.rs`; `cargo clippy --all-targets` now reports **0 warnings** (2026-12-14); `cargo fmt --check` fails repo-wide — pre-existing rustfmt drift, tracked in MEMORY.md §13 |
 | Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-14 audit); `tests/docs_sync.rs` enforces counts + CLI surface |
@@ -58,7 +58,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] `Value::Object { class_name, fields }` variant
 - [x] Class registry (`HashMap<String, ClassDecl>`)
 - [x] Constructor dispatch: `ClassName.<ctor>(args)` for any declared constructor
-- [ ] Destructor invocation (parsed via `is_destructor`; never called)
+- [~] Destructor invocation — explicit `obj.Destroy`/`obj.Free` calls dispatch the destructor body like any method (verified); automatic destruction on scope exit unimplemented (no GC/refcount)
 - [x] Field access: `obj.field` / `self.field` (get + set)
 - [x] Method dispatch with `self` binding (implicit + explicit `self.`)
 - [x] Single inheritance (field defaults merged root→derived; most-derived method wins)
@@ -68,10 +68,10 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] `is` / `as` type checks (parser + interpreter; walks inheritance chain)
 - [x] `inherited` calls — parsed (`inherited Member[(args)]` / bare `inherited;`), dispatched via `call_inherited` against parent-of-declaring-class; works for constructors too
 - [x] `virtual` / `override` dispatch — most-derived method wins via `find_method` chain walk (no vtable; `find_method_in_hierarchy` does not exist)
-- [ ] Property read/write — `PropertyDecl` parsed; `resolve_property_read`/`write` do not exist
+- [x] Property read/write — `find_property_ctx` + `read_property`/`write_property` dispatch field-or-method accessors (indexed properties unsupported)
 - [x] Dot-notation in parser: `obj.field`, `obj.Method()`, `a.b.c`
 - [x] Bracket indexing in parser: `arr[i]`, `s[i]`
-- [x] 5 tests (is/as, override dispatch, inherited method/ctor/bare)
+- [x] 7 tests (is/as, override, inherited×3, property×2)
 
 ---
 
@@ -149,7 +149,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Reflection capabilities at runtime — `src/reflection.rs`, `TypeName()` builtin
 - [x] Type inference for local variables — `infer_block_variable_types`, `TypeInference::infer_from_expr` (`src/type_checker.rs`)
 - [ ] Union types and variant records
-- [ ] Anonymous functions and lambda expressions
+- [x] Anonymous functions and lambda expressions — `Expr::Lambda` + `call_closure` with captured environment (`tests/advanced_features_tests.rs`)
 - [ ] Async/await syntax for concurrent programming
 
 ### Tooling & UX
@@ -199,7 +199,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 ## Future Work
 
 ### Development Experience
-- [ ] CI/CD pipeline with GitHub Actions/GitLab CI — `.github/workflows/` does not exist yet
+- [x] CI/CD pipeline — `.github/workflows/ci.yml` (build, `cargo test`, `cargo test --doc`, `cargo clippy --all-targets -- -D warnings`)
 - [x] Benchmark suite vs. FPC with detailed performance metrics — `pascal bench`, `benches/interpreter_bench.rs`
 - [x] LSP server for IDE integration with full language support — `pascal lsp --features lsp`
 - [x] REPL mode with autocompletion and history — `pascal repl` (`:complete`, `:history`)
@@ -273,7 +273,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, mcp-server, gui, deps, bench, leak-check — 19 subcommands)
 - [x] Build system (pascal.toml, pascal.lock, dependency resolution, incremental cache)
 - [x] Basic generic type parameters (parser + interpreter substitution)
-- [x] 365 tests passing (178 unit + 184 integration + 3 doctests)
+- [x] 367 tests passing (178 unit + 186 integration + 3 doctests)
 - [x] `tests/docs_sync.rs` enforces test-count + module-list reconciliation across README/ARCHITECTURE/SPEC/TODO/MEMORY (9 tests)
 
 ---
@@ -344,3 +344,5 @@ See `AGENTS.md` for the full development loop. Each entry here records a notable
 | 2026-12-14 | Clippy warning cleanup (scorecard next-up #3) | 4 warnings → 0: `compile_file` 14 args → `CompileOptions` struct (4 dead params dropped), `generate_interface_like_markdown` 9 args → `InterfaceDecls<'a>` + `From` impls, `run_gui` unused `file` → `_file` (unused without `gui` feature), `TestRunner` gained `Default` impl. `cargo clippy --all-targets` clean; 355/355 tests pass. Found `cargo fmt --check` fails repo-wide (pre-existing drift) — logged in MEMORY.md §13. |
 | 2026-12-14 | Inline class method dispatch (TODO next-up) | Implemented the missing OOP runtime slice in `src/interpreter/mod.rs`: `method_self: Vec<Value>` receiver stack, `call_dotted` for `recv.Method(...)`/`Class.ctor(...)`, `invoke_method` (params, `result`/method-name returns, `EarlyReturn`, scope-safe write-back), `instantiate_class` (inherited field defaults), `find_method_ctx`/`find_class` case-insensitive chain walk = virtual dispatch. `eval_variable`/`assign_variable` gained `self.` paths, unqualified field access, and implicit-self method calls; `call_function` falls back to self-methods. Parser: `is`/`as` postfix type tests + `nil` literal (both were unparseable). Fixed latent `class_is_a` case bug. SPEC/TODO OOP ✅ claims corrected (destructor/property/inherited still unimplemented). +7 tests → 362 total; example 12 now runs. |
 | 2026-12-14 | `inherited` calls (Phase 1.3 remainder) | Parser: `parse_inherited_statement` (`inherited Member[(args)];`) + `parse_primary` arm (`inherited` expr / `inherited Member(args)` → `FunctionCall "inherited.member"`). Interpreter: `method_context: Vec<(declaring_class, method_name)>` stack pushed by `invoke_method`; `call_inherited` resolves member (or current method) from parent-of-declaring-class via `find_method_ctx` (now returns declaring class); `call_function` intercepts `inherited[.x]` before dotted dispatch; `call_procedure` tolerates `Value::Object` results so `inherited Create;` works as a statement. `find_method` removed (all callers need ctx). +3 tests → 365 total. |
+| 2026-12-14 | `property` accessors (Phase 1.3 remainder) | Parser fix: `read`/`write` are keyword tokens — `parse_property_decl` matched `Token::Identifier` and never saw them (dead code path). Interpreter: `find_property_ctx` chain walk + `read_property`/`write_property` resolve specifier names dynamically (field-first, method fallback — parser's Field/Method tagging is a guess). Read hooked in `eval_variable` member dispatch; write hooked in `assign_variable` via rsplit receiver eval. +2 tests → 367 total. |
+| 2026-12-14 | CI workflow + stale-checkbox sweep | Added `.github/workflows/ci.yml` (checkout → stable toolchain + clippy → `cargo build --all-targets` → `cargo test` → `cargo test --doc` → `cargo clippy --all-targets -- -D warnings`; rust-cache; no `cargo fmt` gate — repo-wide rustfmt drift documented in MEMORY.md §13). Checkbox audit: lambdas were already implemented (`Expr::Lambda`/`call_closure` + tests) → marked done; `destructor` bodies already dispatch as ordinary method calls (`c.Destroy` verified) → reworded to reflect only automatic destruction is missing. |

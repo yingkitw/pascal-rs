@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust Edition](https://img.shields.io/badge/Rust-2024-orange.svg)](https://doc.rust-lang.org/edition-guide/rust-2024/index.html)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)](#)
-[![Tests](https://img.shields.io/badge/tests-365_passing-brightgreen.svg)](#-testing)
+[![Tests](https://img.shields.io/badge/tests-367_passing-brightgreen.svg)](#-testing)
 [![GitHub stars](https://img.shields.io/github/stars/yingkitw/pascal-rs.svg?style=social)](https://github.com/yingkitw/pascal-rs/stargazers)
 
 > **TL;DR** — `pascal-rs` is a complete Pascal toolchain in a single Rust binary: a tree-walking interpreter, an x86-64 code generator, and a `cargo`/`npm`-style package manager. Run a `.pas` file with one command, or build a multi-unit project with `pascal.toml`.
@@ -29,7 +29,7 @@ In one binary you get:
 | Metric | Value |
 |---|---|
 | Source size | ~25,000 lines of Rust across 70 files |
-| Tests | **365 passing** (178 unit + 184 integration + 3 doctests) |
+| Tests | **367 passing** (178 unit + 186 integration + 3 doctests) |
 | Standard library | 6 units (System, SysUtils, Math, Strings, Classes, Core) |
 | Example programs | 12 numbered (10 validated end-to-end) |
 | License | Apache-2.0 |
@@ -90,7 +90,7 @@ cargo build --release
 ### Language
 
 - **Standard Pascal** — `program`/`unit`, `var`/`const`/`type`, `procedure`/`function`, `if`/`case`/`while`/`for`/`repeat`, `array`/`record`/`set`/`enum`, `string`, `pointer`
-- **Object Pascal subset** — `class` with `private`/`protected`/`public`, single inheritance (fields + methods), inline method bodies with interpreter dispatch, constructors via `ClassName.Init/Create(args)`, `virtual`/`override` (most-derived wins), `is`/`as` runtime type checks, `inherited` calls, `try`/`except`/`finally`/`raise`
+- **Object Pascal subset** — `class` with `private`/`protected`/`public`, single inheritance (fields + methods), inline method bodies with interpreter dispatch, constructors via `ClassName.Init/Create(args)`, `virtual`/`override` (most-derived wins), `is`/`as` runtime type checks, `inherited` calls, `property` accessors, `try`/`except`/`finally`/`raise`
 - **Generics** — `type TList<T> = array of T;` with explicit instantiation
 - **Operator overloading** — register custom `+`, `-`, `*`, `/`, `=`, `<>`, `<`, `>`, `<=`, `>=` for user types
 
@@ -145,7 +145,7 @@ Constant folding, dead-code elimination, common subexpression elimination, funct
 - **Single binary** — interpreter, compiler, and package manager in one ~3 MB executable
 - **Built-in package manager** — no need for an external build tool
 - **Trait-extensible** — every compiler stage is behind a trait, so you can swap lexers/parsers/code generators for your own implementation
-- **Rich test suite** — 365 tests covering lexer, parser, AST, interpreter, optimizer, and code generator
+- **Rich test suite** — 367 tests covering lexer, parser, AST, interpreter, optimizer, and code generator
 
 ---
 
@@ -536,7 +536,7 @@ pascal-rs/
 │   ├── debugger.rs             # REPL debugger
 │   ├── leak_check.rs           # Heap leak analysis
 │   └── utils/                  # Helpers (ast_helpers, block, string_utils)
-├── tests/                      # 184 integration tests across 19 files
+├── tests/                      # 186 integration tests across 19 files
 ├── examples/                   # 12 numbered example programs + extras
 ├── stdlib/                     # Standard library units (6 units)
 │   ├── System.pas
@@ -579,7 +579,7 @@ pascal-rs/
 ## Testing
 
 ```bash
-cargo test                                    # All 365 tests
+cargo test                                    # All 367 tests
 cargo test --lib                              # 178 unit tests
 cargo test --test run_example_tests           # 20 example pipeline tests
 cargo test --test run_integration_tests       # 10 integration tests
@@ -597,10 +597,10 @@ cargo test --doc                              # 3 doctests
 
 ```
 Library unit tests            178
-Integration tests             184
+Integration tests             186
 Doc tests                       3
 ─────────────────────────────────
-Total                         365 (all passing)
+Total                         367 (all passing)
 ```
 
 ### Proptest Fuzzing
@@ -627,7 +627,7 @@ Cold release build of a 50-line Fibonacci program on Apple M1:
 | Codegen | ~0.4 ms |
 | **Total interpreter** | **~1.5 ms** |
 
-Wall time of `cargo test` (full suite, 365 tests): a few seconds on M1.
+Wall time of `cargo test` (full suite, 367 tests): a few seconds on M1.
 
 ---
 
@@ -676,7 +676,7 @@ Yes. Licensed under Apache-2.0, which permits commercial use, modification, and 
 ### Current Limitations
 
 - **Class method bodies in implementation sections** — methods must be declared with inline bodies inside `type … end;`; Delphi-style forward declarations with bodies after `implementation` are not yet supported
-- **`destructor` invocation, `property` accessors** — parsed but not dispatched by the interpreter
+- **`destructor` invocation** — parsed but never called (no GC/refcount hook); indexed properties (`property P[i]: T`) unsupported
 - **Multi-dimensional arrays** — multi-dim types (`array[a..b, c..d, ...]`) and FPC-style comma indexing (`arr[i, j, k]`) both work for any depth; see `examples/11_multi_dim_arrays.pas`
 - **File I/O** — not implemented (only stdout via `write`/`writeln`)
 - **Generics/templates** — basic generic type parameters only (`type TList<T> = array of T;`); no constraints, variance, or generic functions
@@ -748,5 +748,5 @@ If you use pascal-rs in research or academic work, please cite:
 ---
 
 <p align="center">
-  <strong>Made with Rust</strong> — 365 tests passing · Standard Pascal + Object Pascal subset · Compiler + Interpreter + Package Manager
+  <strong>Made with Rust</strong> — 367 tests passing · Standard Pascal + Object Pascal subset · Compiler + Interpreter + Package Manager
 </p>
