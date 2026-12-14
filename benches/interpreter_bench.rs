@@ -1,6 +1,7 @@
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
 use pascal::ast::{Block, Program, Stmt};
 use pascal::interpreter::Interpreter;
+use std::hint::black_box;
 
 fn bench_interpreter_empty(c: &mut Criterion) {
     let program = Program {

@@ -736,7 +736,9 @@ end."#,
                 if path.extension().and_then(|s| s.to_str()) == Some("pas") {
                     let name = path.file_stem().unwrap().to_str().unwrap().to_string();
                     let content = std::fs::read_to_string(&path)?;
-                    let checksum = format!("{:x}", Sha256::digest(content.as_bytes()));
+                    let checksum = crate::utils::string_utils::to_hex_lower(&Sha256::digest(
+                        content.as_bytes(),
+                    ));
                     lock.packages.insert(
                         name,
                         LockedPackage {

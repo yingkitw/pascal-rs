@@ -66,7 +66,7 @@ impl IncrementalCache {
 }
 
 fn checksum(source: &str) -> String {
-    format!("{:x}", Sha256::digest(source.as_bytes()))
+    crate::utils::string_utils::to_hex_lower(&Sha256::digest(source.as_bytes()))
 }
 
 #[cfg(test)]
