@@ -3,8 +3,8 @@
 //! Generates Markdown and HTML documentation from parsed programs and units.
 
 use crate::ast::{
-    Block, ClassDecl, FunctionDecl, ProcedureDecl, Program, Type, Unit, UnitInterface,
-    UnitImplementation,
+    Block, ClassDecl, ConstDecl, FunctionDecl, InterfaceDecl, ProcedureDecl, Program, Type,
+    TypeDecl, Unit, UnitImplementation, UnitInterface, VariableDecl,
 };
 use anyhow::Result;
 use std::path::Path;
@@ -94,45 +94,64 @@ pub fn generate_unit_markdown(unit: &Unit, source_path: Option<&Path>) -> String
     md
 }
 
+/// Borrowed view of the declaration sections shared by `UnitInterface`
+/// and `UnitImplementation`.
+struct InterfaceDecls<'a> {
+    types: &'a [TypeDecl],
+    constants: &'a [ConstDecl],
+    variables: &'a [VariableDecl],
+    procedures: &'a [ProcedureDecl],
+    functions: &'a [FunctionDecl],
+    classes: &'a [ClassDecl],
+    interfaces: &'a [InterfaceDecl],
+}
+
+impl<'a> From<&'a UnitInterface> for InterfaceDecls<'a> {
+    fn from(iface: &'a UnitInterface) -> Self {
+        Self {
+            types: &iface.types,
+            constants: &iface.constants,
+            variables: &iface.variables,
+            procedures: &iface.procedures,
+            functions: &iface.functions,
+            classes: &iface.classes,
+            interfaces: &iface.interfaces,
+        }
+    }
+}
+
+impl<'a> From<&'a UnitImplementation> for InterfaceDecls<'a> {
+    fn from(unit: &'a UnitImplementation) -> Self {
+        Self {
+            types: &unit.types,
+            constants: &unit.constants,
+            variables: &unit.variables,
+            procedures: &unit.procedures,
+            functions: &unit.functions,
+            classes: &unit.classes,
+            interfaces: &unit.interfaces,
+        }
+    }
+}
+
 fn generate_impl_markdown(impl_: &UnitImplementation, md: &mut String) {
-    generate_interface_like_markdown(
-        &impl_.uses,
-        &impl_.types,
-        &impl_.constants,
-        &impl_.variables,
-        &impl_.procedures,
-        &impl_.functions,
-        &impl_.classes,
-        &impl_.interfaces,
-        md,
-    );
+    generate_interface_like_markdown(InterfaceDecls::from(impl_), md);
 }
 
 fn generate_interface_markdown(iface: &UnitInterface, md: &mut String) {
-    generate_interface_like_markdown(
-        &iface.uses,
-        &iface.types,
-        &iface.constants,
-        &iface.variables,
-        &iface.procedures,
-        &iface.functions,
-        &iface.classes,
-        &iface.interfaces,
-        md,
-    );
+    generate_interface_like_markdown(InterfaceDecls::from(iface), md);
 }
 
-fn generate_interface_like_markdown(
-    _uses: &[String],
-    types: &[crate::ast::TypeDecl],
-    constants: &[crate::ast::ConstDecl],
-    variables: &[crate::ast::VariableDecl],
-    procedures: &[ProcedureDecl],
-    functions: &[FunctionDecl],
-    classes: &[ClassDecl],
-    interfaces: &[crate::ast::InterfaceDecl],
-    md: &mut String,
-) {
+fn generate_interface_like_markdown(decls: InterfaceDecls<'_>, md: &mut String) {
+    let InterfaceDecls {
+        types,
+        constants,
+        variables,
+        procedures,
+        functions,
+        classes,
+        interfaces,
+    } = decls;
     if !constants.is_empty() {
         md.push_str("### Constants\n\n");
         for c in constants {

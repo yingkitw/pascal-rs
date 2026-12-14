@@ -8,8 +8,8 @@ pascal-rs is a Pascal compiler and interpreter in a single Rust crate. It provid
 
 ```
 pascal-rs/
-├── src/                           # 22,719 lines of Rust across 61 files
-│   ├── main.rs                    # CLI entry point (clap dispatch: 18 subcommands)
+├── src/                           # 25,067 lines of Rust across 70 files
+│   ├── main.rs                    # CLI entry point (clap dispatch: 19 subcommands)
 │   ├── lib.rs                     # Library root, re-exports, public API
 │   │
 │   ├── lexer.rs                   # Lexer (logos-based, single-quoted strings, 100+ tokens)
@@ -74,13 +74,15 @@ pascal-rs/
 │   │
 │   ├── lsp_server.rs              # Language server (feature-gated: `--features lsp`)
 │   ├── mcp_server.rs              # MCP server types (feature-gated: `--features mcp`)
+│   ├── gui/                       # Visual IDE (feature-gated: `--features gui`)
+│   │   ├── mod.rs                 # GUI entry point
+│   │   ├── editor.rs              # Code editor pane
+│   │   ├── runner.rs              # Run/compile integration
+│   │   └── designer/              # Form designer (canvas, codegen, inspector, model, preview)
 │   │
 │   ├── traits/                    # Public trait abstractions
 │   │   ├── mod.rs
-│   │   ├── lexer.rs
-│   │   ├── parser.rs
-│   │   ├── codegen.rs
-│   │   └── optimizer.rs
+│   │   └── lexer.rs               # LexerCapability, TokenValidator, TokenStream traits
 │   └── utils/                     # Helpers (ast_helpers, block, string_utils)
 │       ├── mod.rs
 │       ├── ast_helpers.rs         # binop(), unop(), var(), call(), literal helpers
@@ -239,7 +241,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `pulldown-cmark` | Markdown rendering (docgen) |
 | `notify` | File-watcher for `--watch` mode |
 | `tower-lsp`, `tokio` | Language server (optional, `lsp` feature) |
-| `cocoa`, `objc` | macOS GUI (optional, `gui` feature) |
+| `eframe`, `rfd` | Desktop GUI IDE (optional, `gui` feature) |
 | `gimli` | DWARF debug info (optional, `debug` feature) |
 | `pprof` | CPU profiling flamegraph (optional, `profile` feature) |
 

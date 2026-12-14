@@ -285,6 +285,12 @@ enum Commands {
     /// Start MCP server over stdio; requires --features mcp
     McpServer,
 
+    /// Open the visual IDE (editor + form designer); requires --features gui
+    Gui {
+        /// Pascal source file to open (optional)
+        file: Option<PathBuf>,
+    },
+
     /// Show project dependencies and dependency graph
     Deps {
         /// Print dependency tree
@@ -353,11 +359,7 @@ fn main() -> Result<()> {
         Commands::Compile {
             input,
             output,
-            search_paths,
             optimization,
-            debug,
-            no_ppu,
-            no_cache,
             asm,
             verbose,
             quiet,
@@ -365,21 +367,20 @@ fn main() -> Result<()> {
             threads,
             defines,
             target,
+            ..
         } => compile_file(
             input,
-            output,
-            search_paths,
-            optimization,
-            debug,
-            !no_ppu,
-            !no_cache,
-            asm,
-            verbose && !quiet,
-            quiet,
-            parallel,
-            threads,
-            defines,
-            target,
+            CompileOptions {
+                output,
+                optimization,
+                generate_asm: asm,
+                verbose: verbose && !quiet,
+                quiet,
+                parallel,
+                threads,
+                defines,
+                target,
+            },
         ),
 
         Commands::Info { ppu_file } => show_ppu_info(ppu_file),
@@ -439,6 +440,8 @@ fn main() -> Result<()> {
 
         Commands::McpServer => run_mcp_server(),
 
+        Commands::Gui { file } => run_gui(file),
+
         Commands::Deps { tree } => {
             let bs = open_project(false)?;
             if tree {
@@ -461,14 +464,10 @@ fn main() -> Result<()> {
     }
 }
 
-fn compile_file(
-    input: PathBuf,
+/// Options for `pascal compile` (single-file mode).
+struct CompileOptions {
     output: PathBuf,
-    _search_paths: Vec<PathBuf>,
     optimization: u8,
-    _debug: bool,
-    _generate_ppu: bool,
-    _use_ppu: bool,
     generate_asm: bool,
     verbose: bool,
     quiet: bool,
@@ -476,7 +475,20 @@ fn compile_file(
     threads: usize,
     defines: Vec<String>,
     target: String,
-) -> Result<()> {
+}
+
+fn compile_file(input: PathBuf, opts: CompileOptions) -> Result<()> {
+    let CompileOptions {
+        output,
+        optimization,
+        generate_asm,
+        verbose,
+        quiet,
+        parallel,
+        threads,
+        defines,
+        target,
+    } = opts;
     if !input.exists() {
         eprintln!(
             "{} File not found: {}",
@@ -1242,4 +1254,20 @@ fn run_mcp_server() -> Result<()> {
         "Error:".red().bold()
     );
     std::process::exit(1);
+}
+
+fn run_gui(_file: Option<PathBuf>) -> Result<()> {
+    #[cfg(feature = "gui")]
+    {
+        pascal::gui::run(_file)?;
+        Ok(())
+    }
+    #[cfg(not(feature = "gui"))]
+    {
+        eprintln!(
+            "{} GUI requires building with --features gui",
+            "Error:".red().bold()
+        );
+        std::process::exit(1);
+    }
 }

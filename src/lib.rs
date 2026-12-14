@@ -31,6 +31,8 @@ pub mod lexer;
 pub mod loader;
 #[cfg(feature = "mcp")]
 pub mod mcp_server;
+#[cfg(feature = "gui")]
+pub mod gui;
 pub mod optimizer;
 pub mod parallel;
 #[cfg(feature = "profile")]

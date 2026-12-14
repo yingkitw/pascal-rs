@@ -28,7 +28,7 @@ In one binary you get:
 
 | Metric | Value |
 |---|---|
-| Source size | ~22,700 lines of Rust across 61 files |
+| Source size | ~25,000 lines of Rust across 70 files |
 | Tests | **355 passing** (178 unit + 174 integration + 3 doctests) |
 | Standard library | 6 units (System, SysUtils, Math, Strings, Classes, Core) |
 | Example programs | 12 numbered (10 validated end-to-end) |
@@ -190,7 +190,7 @@ cargo build --release
 ### Optional features
 
 ```bash
-cargo build --features full           # lsp + mcp + gui (macOS only)
+cargo build --features full           # lsp + mcp + gui
 cargo build --features lsp            # Language server only
 cargo build --features mcp            # MCP server only
 cargo build --features profile        # CPU profiling
@@ -269,6 +269,7 @@ output = "build"
 | `pascal debug <file>` | REPL debugger |
 | `pascal leak-check <file>` | Detect unreleased heap values |
 | `pascal bench <file>` | Run interpreter benchmarks |
+| `pascal gui [file]` | Open the visual IDE — editor + form designer (with `--features gui`) |
 
 ### Compile Options
 
@@ -277,10 +278,10 @@ Options below apply to `pascal compile` (and where noted, `pascal run`):
 | Option | Description |
 |---|---|
 | `-o, --output <DIR>` | Output directory |
-| `-O, --optimize <LEVEL>` | Optimization level (0–3) |
+| `-O, --optimization <LEVEL>` | Optimization level (0–3) |
 | `-v, --verbose` | Verbose output |
 | `-q, --quiet` | Minimal output |
-| `-S, --assembly` | Generate assembly output |
+| `-S, --asm` | Generate assembly output |
 | `-d, --debug` | Debug information |
 | `-I, --include <DIR>` | Add unit search path |
 | `--no-cache` | Disable PPU caching |
@@ -493,7 +494,7 @@ Source (.pas) ──► Lexer (logos) ──► Parser (recursive descent) ─�
 
 ```
 pascal-rs/
-├── src/                        # 22,719 lines of Rust
+├── src/                        # 25,067 lines of Rust
 │   ├── main.rs                 # CLI entry point
 │   ├── lib.rs                  # Library root, re-exports
 │   ├── lexer.rs                # logos-based tokenizer
@@ -529,6 +530,7 @@ pascal-rs/
 │   ├── ffi.rs                  # Foreign function interface
 │   ├── lsp_server.rs           # Language server (with `lsp` feature)
 │   ├── mcp_server.rs           # MCP server (with `mcp` feature)
+│   ├── gui/                    # Visual IDE (with `gui` feature)
 │   ├── debugger.rs             # REPL debugger
 │   ├── leak_check.rs           # Heap leak analysis
 │   └── utils/                  # Helpers (ast_helpers, block, string_utils)
@@ -565,9 +567,9 @@ pascal-rs/
 | **String** | `length`, `concat`, `copy`, `pos`, `upcase`, `lowercase`, `inttostr`, `strtoint` |
 | **Ordinal** | `ord`, `chr`, `odd`, `succ`, `pred`, `inc`, `dec` |
 | **Array** | `length`, `high`, `low`, `setlength` |
-| **I/O** | `write`, `writeln`, `readln` |
-| **Type** | `typename`, `sizeof` |
-| **Control** | `exit`, `break`, `halt`, `random` |
+| **I/O** | `write`, `writeln`, `read`, `readln` |
+| **Type** | `TypeName` |
+| **Control** | `exit`, `break`, `halt`, `random`, `randomize` |
 | **Memory** | `new`, `dispose` |
 
 ---
@@ -679,13 +681,11 @@ Yes. Licensed under Apache-2.0, which permits commercial use, modification, and 
 
 ### In Progress (see [TODO.md](TODO.md))
 
-- Multi-dimensional array support
 - Full Delphi class compatibility (`published` visibility, `dispinterface`)
 - Backend target: ARM64 assembly
 - LLVM IR backend
-- IDE integrations for VS Code, Neovim, JetBrains
 - `pascal publish` for sharing packages
-- Online playground (WebAssembly target)
+- Online playground (full WebAssembly codegen)
 
 ---
 

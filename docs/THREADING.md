@@ -218,10 +218,7 @@ fn load_dependencies_parallel(units: Vec<String>) {
 
 ### Thread Pool Configuration
 
-The compiler automatically detects the optimal number of threads based on:
-- Available CPU cores
-- System load
-- Memory availability
+When `num_threads` is 0 (auto), rayon's global thread pool sizes itself to the available CPU cores. `init_thread_pool()` only builds a custom pool when `num_threads > 0`.
 
 Manual configuration:
 ```rust
@@ -403,8 +400,7 @@ The pascal-rs compiler now features robust multi-threading support that:
 - Minimal memory overhead
 
 **Next Steps:**
-- Enable parallel compilation in the CLI
-- Add benchmarks for parallel vs sequential compilation
+- Add benchmarks comparing parallel vs sequential compilation
 - Implement incremental compilation support
 
 ---

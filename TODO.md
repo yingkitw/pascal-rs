@@ -12,9 +12,9 @@
 |---|---|---|
 | Correctness & coverage | **5/5** | `cargo test` green 355/355 (re-verified 2026-12-03); 0 ignored; 0 failing; 3 doctests |
 | Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution all match Pascal semantics; no FPC conformance test suite yet |
-| Maintainability | **3/5** | no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing; doc-test sync enforced by `tests/docs_sync.rs`; clippy warnings reduced to 8 (down from 1 pre-existing `approx_constant` error, now resolved by value change from 3.14 to 1.5 in `src/interpreter/value.rs`) |
-| Docs alignment | **5/5** | All 26 MD files reconciled to actual code (2026-12-03 audit); `tests/docs_sync.rs` enforces counts + CLI surface |
-| Wiring & ergonomics | **4/5** | All 18 CLI subcommands wired (`src/main.rs` `Commands` enum); LSP/MCP/profiler/leak-check/watch surfaces all exposed via feature flags; `pascal mcp-server` runs over stdio with `--features mcp`; no CI yet |
+| Maintainability | **3/5** | no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing; doc-test sync enforced by `tests/docs_sync.rs`; `cargo clippy --all-targets` now reports **0 warnings** (2026-12-14); `cargo fmt --check` fails repo-wide — pre-existing rustfmt drift, tracked in MEMORY.md §13 |
+| Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-14 audit); `tests/docs_sync.rs` enforces counts + CLI surface |
+| Wiring & ergonomics | **4/5** | All 19 CLI subcommands wired (`src/main.rs` `Commands` enum); LSP/MCP/profiler/leak-check/watch/gui surfaces all exposed via feature flags; `pascal mcp-server` runs over stdio with `--features mcp`; no CI yet |
 | Footprint | **5/5** | ~3 MB release binary; 16 direct prod deps, all lean; `default = []` keeps LSP/MCP/GUI code paths out by default |
 
 **Total: 26/30.** Weakest dimension: **maintainability (3/5)**.
@@ -216,7 +216,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Enum types in interpreter with scoped constants
 - [x] Set operations in interpreter with efficient bit representations
 - [x] Pointer/reference support — `pointer ^T` parses and interpreter handles `new`/`dispose` (no GC)
-- [ ] Inline class method bodies in parser with lambda capture
+- [ ] Interpreter dispatch for inline class method bodies (parser accepts them; `obj.Method()` calls don't reach `MethodDecl.block` yet) — see `examples/12_inline_class_methods.pas`
 - [ ] Variant records and discriminated unions
 - [ ] Operator overloading for custom types — interface declared in `advanced_types.rs`, parser/integrator pending
 - [ ] Custom attributes and annotations system
@@ -270,7 +270,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Optimizer (constant folding, DCE, CSE, inlining, loop unrolling, strength reduction)
 - [x] Type checker (basic validation, function signatures)
 - [x] Module system (units, PPU files, parallel compilation)
-- [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, mcp-server, deps, bench, leak-check — 18 subcommands)
+- [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, mcp-server, gui, deps, bench, leak-check — 19 subcommands)
 - [x] Build system (pascal.toml, pascal.lock, dependency resolution, incremental cache)
 - [x] Basic generic type parameters (parser + interpreter substitution)
 - [x] 355 tests passing (178 unit + 174 integration + 3 doctests)
@@ -289,7 +289,7 @@ Research from the 2026-09-16 audit. Use `web2md` MCP (`https://web2md.net/api/mc
 - [ ] **fppkg / fpcmake** — external package manager; pascal-rs ships its own (closer to Cargo model)
 
 ### Compared to Delphi
-- [ ] **Inline class method bodies** in `type TFoo = class … method Bar; begin … end; end;` — Delphi standard, pascal-rs parser rejects
+- [ ] **Inline class method bodies** — Delphi parses *and* dispatches `method Bar; begin … end;` inside `type`; pascal-rs parser accepts them but the interpreter doesn't dispatch `obj.Method()` calls yet (see `examples/12_inline_class_methods.pas`)
 - [ ] **Generics with constraints** (`T: class; T: IInterface`) — pascal-rs has basic substitution only
 - [ ] **Anonymous methods** (closures) — Delphi/Rider standard
 - [ ] **Records with methods** (advanced / value-type methods) — Delphi feature, pascal-rs records have fields only
@@ -340,3 +340,5 @@ See `AGENTS.md` for the full development loop. Each entry here records a notable
 | 2026-09-16 | Fix `clippy::approx_constant` in `src/interpreter/builtins.rs:664` | `3.14` → `1.5` (same intent, no π-shaped literal). `cargo clippy --all-targets` now compiles cleanly (was erroring). 332/332 tests still green. Compliance: Mature Module Policy §3 (bug fix only, minimal, regression note added). |
 | 2026-12-03 | Full markdown audit | Reconciled all 24 MD files to actual code: test count 346→355 (178 unit + 174 integration + 3 doctests), src 22,278→22,719 LoC, docs 14→15 files, CLI subcommands 17→18, `pascal mcp-server`/`lsp` documented as feature-gated working commands, compile flags corrected (`--target native\|wasm`, `-j`, `-D`, `--no-ppu`), `rmcp` dep marked unused, SECURITY.md CI claim removed, `tests/unit`+`tests/integration` flagged as orphaned (not compiled). `tests/docs_sync.rs` constants + phantom-CLI test updated. |
 | 2026-12-03 | Housekeeping pass | Deleted orphaned `tests/unit/` + `tests/integration/` dirs (23 stale files, ~850 `#[test]` never compiled — predated current lexer/parser APIs). Removed unused unconditional `rmcp` dep (+chrono/schemars transitives) from Cargo.toml; direct prod deps 18→16. Added missing `LICENSE` (Apache-2.0). `AGENTS.md`/`MEMORY.md` gitignored + untracked. All doc references to orphans/rmcp updated. |
+| 2026-12-14 | Full markdown audit | Fixed 11 MD files: src LoC 22,719→25,067 / 61→70 files, 18→19 CLI subcommands (`pascal gui` added to README+SPEC), `--optimize`→`--optimization` / `--assembly`→`--asm` flag corrections, phantom `cocoa`/`objc` gui deps → `eframe`/`rfd`, traits/ module list corrected, inline-class-method parser claim fixed (parser accepts, interpreter doesn't dispatch), MEMORY.md rustyline/chumsky errors, INTERFACES/THREADING/FUZZ_TESTING stale claims. `tests/docs_sync.rs` 9/9 green. |
+| 2026-12-14 | Clippy warning cleanup (scorecard next-up #3) | 4 warnings → 0: `compile_file` 14 args → `CompileOptions` struct (4 dead params dropped), `generate_interface_like_markdown` 9 args → `InterfaceDecls<'a>` + `From` impls, `run_gui` unused `file` → `_file` (unused without `gui` feature), `TestRunner` gained `Default` impl. `cargo clippy --all-targets` clean; 355/355 tests pass. Found `cargo fmt --check` fails repo-wide (pre-existing drift) — logged in MEMORY.md §13. |

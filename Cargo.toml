@@ -87,9 +87,14 @@ rand = "0.8"
 tower-lsp = { version = "0.20", optional = true }
 tokio = { version = "1", features = ["full"], optional = true }
 
-# macOS GUI support (optional)
-cocoa = { version = "0.25", optional = true }
-objc = { version = "0.2.7", optional = true }
+# GUI IDE support (optional)
+eframe = { version = "0.37", optional = true, default-features = false, features = [
+    "glow",
+    "default_fonts",
+    "x11",
+    "wayland",
+] }
+rfd = { version = "0.18", optional = true }
 
 # Debug support (optional)
 gimli = { version = "0.31", optional = true }
@@ -116,7 +121,7 @@ full = ["lsp", "mcp", "gui"]
 mcp = [] # MCP server for AI integration (optional)
 lsp = ["tower-lsp", "tokio"]
 async = ["tokio"] # Async module loading (e.g. for LSP)
-gui = ["cocoa", "objc"]
+gui = ["dep:eframe", "dep:rfd"]
 debug = ["gimli"]
 profile = ["pprof"]
 

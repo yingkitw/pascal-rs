@@ -14,7 +14,7 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | Command | Description | Status |
 |---------|-------------|--------|
 | `pascal init <name> [--template default\|library\|console]` | Scaffold a new project | ✅ Working |
-| `pascal build [-v\|--quiet] [--optimize N]` | Compile all units in topological order | ✅ Working |
+| `pascal build [-v\|--quiet] [--optimization N]` | Compile all units in topological order | ✅ Working |
 | `pascal run [file]` | Interpret a file, or build + run project | ✅ Working |
 | `pascal run --watch` | Re-run on file change | ✅ Working |
 | `pascal run --profile [--profile-output cpu.svg]` | Generate pprof flamegraph (requires `--features profile`) | ✅ Working |
@@ -31,19 +31,20 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `pascal repl` | Interactive read-eval-print loop | ✅ Working |
 | `pascal lsp` | Language server on stdio (requires `--features lsp`) | ✅ Working |
 | `pascal deps [--tree]` | Show project dependencies / graph | ✅ Working |
-| `pascal bench <file> [-n iters] [-v]` | Run interpreter benchmarks | ✅ Working |
+| `pascal bench <file> [-i iters] [-v]` | Run interpreter benchmarks | ✅ Working |
 | `pascal leak-check <file> [--strict] [-v]` | Static heap leak analysis | ✅ Working |
 | `pascal mcp-server` | MCP server over stdio (requires `--features mcp`); library API also available (`pascal::McpServer`) — see `examples/mcp_parallel.rs` | ✅ Working |
+| `pascal gui [file]` | Open the visual IDE — editor + form designer (requires `--features gui`) | ✅ Working |
 
 ### Global Flags
 
 | Flag | Description |
 |------|-------------|
 | `-o, --output <DIR>` | Output directory |
-| `-O, --optimize <0..3>` | Optimization level |
+| `-O, --optimization <0..3>` | Optimization level |
 | `-v, --verbose` | Verbose output |
 | `-q, --quiet` | Minimal output |
-| `-S, --assembly` | Generate assembly output |
+| `-S, --asm` | Generate assembly output |
 | `-d, --debug` | Debug information |
 | `-I, --include <DIR>` | Add unit search path |
 | `--no-cache` | Disable PPU caching |

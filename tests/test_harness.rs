@@ -133,6 +133,12 @@ pub struct TestRunner {
     results: Vec<TestResults>,
 }
 
+impl Default for TestRunner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TestRunner {
     pub fn new() -> Self {
         Self {

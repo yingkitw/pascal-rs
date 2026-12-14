@@ -27,7 +27,7 @@ This document describes the pascal-rs dependency tree and notable transitive dep
 |---------|--------|---------|
 | `lsp` | tower-lsp, tokio | Language Server Protocol |
 | `async` | tokio | Async module loading trait |
-| `gui` | cocoa, objc | macOS native GUI |
+| `gui` | eframe, rfd | Desktop GUI IDE (`pascal gui`, editor + form designer) |
 | `debug` | gimli | Debug information |
 | `profile` | pprof | CPU profiling; `pascal run --profile` writes flamegraph.svg |
 | `mcp` | — (no extra crates; gates `src/mcp_server.rs` + `pascal mcp-server`) | MCP server |

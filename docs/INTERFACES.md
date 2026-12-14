@@ -47,22 +47,21 @@ pascal compile program.pas --parallel -O 2
 
 | Flag | Short | Description |
 |------|-------|-------------|
-| `--parallel` | | Enable parallel compilation |
+| `--parallel` | `-j` | Enable parallel compilation |
 | `--threads <N>` | | Number of threads (0 = auto) |
-| `--optimize <N>` | `-O` | Optimization level (0-3) |
+| `--optimization <N>` | `-O` | Optimization level (0-3) |
 | `--output <DIR>` | `-o` | Output directory |
 | `--include <PATH>` | `-I` | Add search path |
-| `--assembly` | `-S` | Generate assembly |
-| `--debug` | `-d` | Generate debug info |
+| `--asm` | `-S` | Generate assembly |
+| `--debug` | `-d` | Generate debug info (accepted; currently a no-op) |
 | `--verbose` | `-v` | Verbose output |
+| `--quiet` | `-q` | Minimal output |
 | `--no-cache` | | Don't use cached PPU files |
-| `-j` / `--parallel` | | Enable parallel compilation |
-| `--threads <N>` | | Number of threads (0 = auto) |
-| `-D` / `--define <SYMBOL>` | | Define symbol for conditional compilation |
 | `--no-ppu` | | Don't generate PPU files |
+| `-D` / `--define <SYMBOL>` | | Define symbol for conditional compilation |
 | `--target <native\|wasm>` | | Compilation target |
 
-Note: `-j` is the short form of `--parallel` on `pascal compile`. There is no `--asm` long form (use `-S`) and no separate `--optimization` form (use `-O`).
+Note: `-j` is the short form of `--parallel`, `-O` of `--optimization`, and `-S` of `--asm` on `pascal compile`. There is no `--assembly` or `--optimize` long form.
 
 ### Examples
 
@@ -479,8 +478,8 @@ Run examples:
 # CLI examples
 bash examples/cli_parallel.sh
 
-# MCP server example
-cargo run --example mcp_parallel
+# MCP server example (requires the mcp feature)
+cargo run --example mcp_parallel --features mcp
 
 # Library API example
 cargo run --example library_parallel
