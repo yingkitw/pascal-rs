@@ -4,17 +4,17 @@
 
 ## Current Status
 
-**367 tests passing** (178 unit + 186 integration + 3 doctests). Build clean.
+**372 tests passing** (178 unit + 191 integration + 3 doctests). Build clean.
 
 ### Codebase scorecard (2026-09-16)
 
 | Dimension | Score | Evidence |
 |---|---|---|
-| Correctness & coverage | **5/5** | `cargo test` green 367/367 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
+| Correctness & coverage | **5/5** | `cargo test` green 372/372 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
 | Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution all match Pascal semantics; no FPC conformance test suite yet |
 | Maintainability | **3/5** | no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing; doc-test sync enforced by `tests/docs_sync.rs`; `cargo clippy --all-targets` now reports **0 warnings** (2026-12-14); `cargo fmt --check` fails repo-wide — pre-existing rustfmt drift, tracked in MEMORY.md §13 |
 | Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-14 audit); `tests/docs_sync.rs` enforces counts + CLI surface |
-| Wiring & ergonomics | **4/5** | All 19 CLI subcommands wired (`src/main.rs` `Commands` enum); LSP/MCP/profiler/leak-check/watch/gui surfaces all exposed via feature flags; `pascal mcp-server` runs over stdio with `--features mcp`; no CI yet |
+| Wiring & ergonomics | **4/5** | All 19 CLI subcommands wired (`src/main.rs` `Commands` enum); LSP/MCP/profiler/leak-check/watch/gui surfaces all exposed via feature flags; `pascal mcp-server` runs over stdio with `--features mcp`; CI on push/PR (build, test, doctest, clippy `-D warnings`, cargo audit) |
 | Footprint | **5/5** | ~3 MB release binary; 16 direct prod deps, all lean; `default = []` keeps LSP/MCP/GUI code paths out by default |
 
 **Total: 26/30.** Weakest dimension: **maintainability (3/5)**.
@@ -68,7 +68,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] `is` / `as` type checks (parser + interpreter; walks inheritance chain)
 - [x] `inherited` calls — parsed (`inherited Member[(args)]` / bare `inherited;`), dispatched via `call_inherited` against parent-of-declaring-class; works for constructors too
 - [x] `virtual` / `override` dispatch — most-derived method wins via `find_method` chain walk (no vtable; `find_method_in_hierarchy` does not exist)
-- [x] Property read/write — `find_property_ctx` + `read_property`/`write_property` dispatch field-or-method accessors (indexed properties unsupported)
+- [x] Property read/write — `find_property_ctx` + `read_property`/`write_property` dispatch field-or-method accessors; indexed properties `property P[I: T]: R read G write S` via `__index__` intercept (getter gets subscripts, setter gets subscripts + value)
 - [x] Dot-notation in parser: `obj.field`, `obj.Method()`, `a.b.c`
 - [x] Bracket indexing in parser: `arr[i]`, `s[i]`
 - [x] 7 tests (is/as, override, inherited×3, property×2)
@@ -137,7 +137,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 ### Compiler & Language
 - [x] Basic generic type parameters — parser support for `type TList<T> = array of T;` and `var x: TList<Integer>;`, interpreter registry + type substitution for arrays/records (`src/parser/decl.rs`, `src/interpreter/mod.rs`, `src/advanced_types.rs`)
 - [ ] Generics: variance, constraints, generic classes/methods, and generic function/procedure declarations
-- [ ] Interface types with multiple inheritance and default methods — `interfaces.rs` registry; full parser support pending
+- [ ] Interface types: multiple interface inheritance (interface lists beyond single `parent` chain), default method implementations, `published`-style interface sections in units — `type`-section `IFoo = interface … end` + `class(Iface)` conformance + `is`/`as` shipped 2026-12-14
 - [x] Compile-time constant evaluation and constexpr functions — `constant_eval`, `parse_const_value` for const expressions
 - [x] Optimization level flags (-O0, -O1, -O2, -O3) — Compile -O, Build -O override
 - [x] Dead code elimination across units and link-time optimization — `eliminate_dead_procedures_and_functions` in optimizer
@@ -177,14 +177,14 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Contract testing for module boundaries — `tests/contract_tests.rs`
 - [ ] Visual regression testing for GUI components
 - [x] Load testing for compilation of large codebases — `tests/load_compile_test.rs`
-- [ ] Cross-platform compatibility test matrix — no CI configured yet (`.github/workflows/` does not exist)
-- [ ] Security vulnerability scanning in dependencies — `cargo audit` documented in `docs/SECURITY.md` but not yet wired to CI
+- [ ] Cross-platform compatibility test matrix — CI exists (`.github/workflows/ci.yml`) but only runs `ubuntu-latest`; no macOS/Windows legs yet
+- [x] Security vulnerability scanning in dependencies — `cargo audit` via `rustsec/audit-check` in CI `audit` job
 
 ### Dependencies
 - [x] Audit and document transitive deps — see `docs/DEPENDENCIES.md`
 - [x] Evaluate lighter alternatives for heavy transitive deps where feasible — documented in `docs/DEPENDENCIES.md`
-- [ ] Dependency vulnerability scanning and alerts — `cargo audit` documented but not yet in CI
-- [ ] Dependency update automation with security checks — `.github/dependabot.yml` not yet present
+- [x] Dependency vulnerability scanning and alerts — `cargo audit` in CI; Dependabot security updates via `.github/dependabot.yml`
+- [x] Dependency update automation with security checks — `.github/dependabot.yml` (cargo weekly, github-actions monthly)
 - [ ] Develop custom lightweight alternatives for critical paths
 - [x] Implement feature-gated dependencies to reduce binary size — Cargo features
 - [x] Add dependency version compatibility matrix — `docs/DEPENDENCY_MATRIX.md`
@@ -273,7 +273,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, mcp-server, gui, deps, bench, leak-check — 19 subcommands)
 - [x] Build system (pascal.toml, pascal.lock, dependency resolution, incremental cache)
 - [x] Basic generic type parameters (parser + interpreter substitution)
-- [x] 367 tests passing (178 unit + 186 integration + 3 doctests)
+- [x] 372 tests passing (178 unit + 191 integration + 3 doctests)
 - [x] `tests/docs_sync.rs` enforces test-count + module-list reconciliation across README/ARCHITECTURE/SPEC/TODO/MEMORY (9 tests)
 
 ---
@@ -345,4 +345,7 @@ See `AGENTS.md` for the full development loop. Each entry here records a notable
 | 2026-12-14 | Inline class method dispatch (TODO next-up) | Implemented the missing OOP runtime slice in `src/interpreter/mod.rs`: `method_self: Vec<Value>` receiver stack, `call_dotted` for `recv.Method(...)`/`Class.ctor(...)`, `invoke_method` (params, `result`/method-name returns, `EarlyReturn`, scope-safe write-back), `instantiate_class` (inherited field defaults), `find_method_ctx`/`find_class` case-insensitive chain walk = virtual dispatch. `eval_variable`/`assign_variable` gained `self.` paths, unqualified field access, and implicit-self method calls; `call_function` falls back to self-methods. Parser: `is`/`as` postfix type tests + `nil` literal (both were unparseable). Fixed latent `class_is_a` case bug. SPEC/TODO OOP ✅ claims corrected (destructor/property/inherited still unimplemented). +7 tests → 362 total; example 12 now runs. |
 | 2026-12-14 | `inherited` calls (Phase 1.3 remainder) | Parser: `parse_inherited_statement` (`inherited Member[(args)];`) + `parse_primary` arm (`inherited` expr / `inherited Member(args)` → `FunctionCall "inherited.member"`). Interpreter: `method_context: Vec<(declaring_class, method_name)>` stack pushed by `invoke_method`; `call_inherited` resolves member (or current method) from parent-of-declaring-class via `find_method_ctx` (now returns declaring class); `call_function` intercepts `inherited[.x]` before dotted dispatch; `call_procedure` tolerates `Value::Object` results so `inherited Create;` works as a statement. `find_method` removed (all callers need ctx). +3 tests → 365 total. |
 | 2026-12-14 | `property` accessors (Phase 1.3 remainder) | Parser fix: `read`/`write` are keyword tokens — `parse_property_decl` matched `Token::Identifier` and never saw them (dead code path). Interpreter: `find_property_ctx` chain walk + `read_property`/`write_property` resolve specifier names dynamically (field-first, method fallback — parser's Field/Method tagging is a guess). Read hooked in `eval_variable` member dispatch; write hooked in `assign_variable` via rsplit receiver eval. +2 tests → 367 total. |
+| 2026-12-14 | Interface types in `type` sections | `Block.interfaces: Vec<InterfaceDecl>` added (17 literal sites updated); `parse_interface_decl_after_keyword` parses `IFoo = interface … end` (signature-only methods); `Parser.interface_names` disambiguates `class(A, B)` ancestors — known-interface names → `interfaces`, first other → `parent`; `register_block_classes` registers interfaces before conformance validation; `class_is_a`/`interface_is_a` give `is`/`as` over interface + interface-parent chains. +3 tests → 370 total. |
+| 2026-12-14 | Dependency audit + Dependabot | CI `audit` job (`rustsec/audit-check@v2` on Cargo.lock) + `.github/dependabot.yml` (cargo weekly, github-actions monthly). Stale claims fixed: TODO scorecard 'no CI yet', cross-platform row, SECURITY.md 'no CI pipeline'. 3 TODO items checked. |
+| 2026-12-14 | Indexed properties | `parse_property_decl` fills `is_indexed`/`index_parameters` (`property P[I: T; J: T]: R`). Runtime: `eval_expr` intercepts `__index__` pre-eval via `flatten_index_root`+`try_indexed_property_read`; `execute_stmt` `__index__` assignment branch tries `try_indexed_property_write` first; `read_property`/`write_property` take `index_args` (setter = subscripts + value). +2 tests → 372 total. |
 | 2026-12-14 | CI workflow + stale-checkbox sweep | Added `.github/workflows/ci.yml` (checkout → stable toolchain + clippy → `cargo build --all-targets` → `cargo test` → `cargo test --doc` → `cargo clippy --all-targets -- -D warnings`; rust-cache; no `cargo fmt` gate — repo-wide rustfmt drift documented in MEMORY.md §13). Checkbox audit: lambdas were already implemented (`Expr::Lambda`/`call_closure` + tests) → marked done; `destructor` bodies already dispatch as ordinary method calls (`c.Destroy` verified) → reworded to reflect only automatic destruction is missing. |

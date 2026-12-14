@@ -118,7 +118,7 @@ impl Interpreter {
             {
                 let class_name = class_name.clone();
                 if let Some((_, prop)) = self.find_property_ctx(&class_name, member) {
-                    return self.read_property(&recv_val, &class_name, &prop, Some(recv));
+                    return self.read_property(&recv_val, &class_name, &prop, &[], Some(recv));
                 }
                 if let Some((decl_class, method)) = self.find_method_ctx(&class_name, member)
                     && method.block.is_some()
@@ -189,7 +189,7 @@ impl Interpreter {
         {
             let class_name = class_name.clone();
             if let Some((_, prop)) = self.find_property_ctx(&class_name, member) {
-                return self.write_property(&recv_val, &class_name, &prop, value, Some(recv));
+                return self.write_property(&recv_val, &class_name, &prop, &[], value, Some(recv));
             }
         }
         if let Some((base, rest)) = name.split_once('.') {
@@ -408,6 +408,9 @@ impl Interpreter {
 
     /// Register classes in a block
     pub fn register_block_classes(&mut self, block: &Block) -> Result<()> {
+        for iface in &block.interfaces {
+            self.interface_registry.register(iface.clone());
+        }
         for class_decl in &block.classes {
             if self.classes.contains_key(&class_decl.name) {
                 return Err(anyhow::anyhow!(
@@ -559,6 +562,12 @@ impl Interpreter {
                     },
                     Expr::FunctionCall { name, arguments } if name == "__index__" => {
                         if let Some((root_name, index_exprs)) = Self::collect_index_chain(target) {
+                            // Indexed property write: `obj.Prop[i] := v`.
+                            if root_name.contains('.')
+                                && self.try_indexed_property_write(root_name, &index_exprs, val.clone())?
+                            {
+                                return Ok(());
+                            }
                             let indices: Vec<i64> = index_exprs.iter()
                                 .map(|e| self.eval_expr(e)?.as_integer())
                                 .collect::<Result<_>>()?;
@@ -930,6 +939,19 @@ impl Interpreter {
                 Ok(Value::Set { elements: set })
             },
             Expr::FunctionCall { name, arguments } => {
+                // Indexed property read: `obj.Prop[i]` arrives as nested
+                // `__index__` calls over `Variable("obj.Prop")`; the
+                // receiver/property must stay unevaluated so the getter
+                // receives the subscript values.
+                if name == "__index__" {
+                    let mut index_exprs = Vec::new();
+                    if let Some(root) = Self::flatten_index_root(expr, &mut index_exprs)
+                        && let Some(result) =
+                            self.try_indexed_property_read(root, &index_exprs)?
+                    {
+                        return Ok(result);
+                    }
+                }
                 // Inline pointer dereference-then-call is handled by __index__/dot logic elsewhere;
                 // closures stored in a variable are callable directly.
                 let args: Vec<Value> = arguments.iter()
@@ -1015,6 +1037,8 @@ impl Interpreter {
     }
 
     /// Walk the class inheritance chain to test `is`/`as` conformance.
+    /// `target` may be a class name or an interface name (directly listed in a
+    /// class's `implements` clause, or inherited through an interface parent).
     fn class_is_a(&self, class_name: &str, target: &str) -> bool {
         if class_name.eq_ignore_ascii_case(target) {
             return true;
@@ -1025,7 +1049,38 @@ impl Interpreter {
             let Some(class) = self.find_class(&current) else {
                 return false;
             };
+            if class
+                .interfaces
+                .iter()
+                .any(|i| self.interface_is_a(i, target))
+            {
+                return true;
+            }
             match &class.parent {
+                Some(parent) => {
+                    if parent.eq_ignore_ascii_case(target) {
+                        return true;
+                    }
+                    current = parent.clone();
+                }
+                None => return false,
+            }
+        }
+        false
+    }
+
+    /// Test whether interface `iface_name` is `target` or inherits from it.
+    fn interface_is_a(&self, iface_name: &str, target: &str) -> bool {
+        if iface_name.eq_ignore_ascii_case(target) {
+            return true;
+        }
+        let mut current = iface_name.to_string();
+        let mut seen = std::collections::HashSet::new();
+        while seen.insert(current.to_lowercase()) {
+            let Some(iface) = self.interface_registry.get(&current) else {
+                return false;
+            };
+            match &iface.parent {
                 Some(parent) => {
                     if parent.eq_ignore_ascii_case(target) {
                         return true;
@@ -1273,6 +1328,87 @@ impl Interpreter {
         None
     }
 
+    /// Attempt an indexed-property read for `obj.Prop[i, j, ...]`.
+    /// `root` is the dotted variable path (`obj.Prop`), `index_exprs` the
+    /// subscripts in source order. Returns `Ok(None)` when `root` does not
+    /// resolve to an indexed property (caller falls back to `__index__`).
+    fn try_indexed_property_read(
+        &mut self,
+        root: &str,
+        index_exprs: &[&Expr],
+    ) -> Result<Option<Value>> {
+        let Some((recv, member)) = root.rsplit_once('.') else {
+            return Ok(None);
+        };
+        let Ok(recv_val) = self.eval_variable(recv) else {
+            return Ok(None);
+        };
+        let Value::Object { class_name, .. } = &recv_val else {
+            return Ok(None);
+        };
+        let class_name = class_name.clone();
+        let Some((_, prop)) = self.find_property_ctx(&class_name, member) else {
+            return Ok(None);
+        };
+        if !prop.is_indexed {
+            return Ok(None);
+        }
+        let indices = index_exprs
+            .iter()
+            .map(|e| self.eval_expr(e))
+            .collect::<Result<Vec<_>>>()?;
+        let v = self.read_property(&recv_val, &class_name, &prop, &indices, Some(recv))?;
+        Ok(Some(v))
+    }
+
+    /// Attempt an indexed-property write for `obj.Prop[i] := v`.
+    /// Returns `Ok(true)` when the write was handled.
+    fn try_indexed_property_write(
+        &mut self,
+        root: &str,
+        index_exprs: &[&Expr],
+        value: Value,
+    ) -> Result<bool> {
+        let Some((recv, member)) = root.rsplit_once('.') else {
+            return Ok(false);
+        };
+        let Ok(recv_val) = self.eval_variable(recv) else {
+            return Ok(false);
+        };
+        let Value::Object { class_name, .. } = &recv_val else {
+            return Ok(false);
+        };
+        let class_name = class_name.clone();
+        let Some((_, prop)) = self.find_property_ctx(&class_name, member) else {
+            return Ok(false);
+        };
+        if !prop.is_indexed {
+            return Ok(false);
+        }
+        let indices = index_exprs
+            .iter()
+            .map(|e| self.eval_expr(e))
+            .collect::<Result<Vec<_>>>()?;
+        self.write_property(&recv_val, &class_name, &prop, &indices, value, Some(recv))?;
+        Ok(true)
+    }
+
+    /// Flatten nested `__index__` calls down to a variable root, collecting
+    /// index expressions in source order.
+    fn flatten_index_root<'e>(expr: &'e Expr, indices: &mut Vec<&'e Expr>) -> Option<&'e str> {
+        match expr {
+            Expr::Variable(n) => Some(n.as_str()),
+            Expr::FunctionCall { name, arguments }
+                if name == "__index__" && arguments.len() == 2 =>
+            {
+                let root = Self::flatten_index_root(&arguments[0], indices)?;
+                indices.push(&arguments[1]);
+                Some(root)
+            }
+            _ => None,
+        }
+    }
+
     /// Resolve a read/write specifier name: the parser can't tell fields from
     /// methods, so prefer a same-named field and fall back to a method call.
     fn specifier_name(spec: &MethodSpecifier) -> &str {
@@ -1283,19 +1419,33 @@ impl Interpreter {
 
     /// Read a property through its `read` specifier: a field name reads the
     /// field directly; a method name invokes the getter on the receiver.
+    /// `index_args` carries the subscript values for indexed properties.
     fn read_property(
         &mut self,
         recv_val: &Value,
         class_name: &str,
         prop: &PropertyDecl,
+        index_args: &[Value],
         writeback: Option<&str>,
     ) -> Result<Value> {
+        if prop.is_indexed && index_args.is_empty() {
+            return Err(anyhow::anyhow!(
+                "indexed property '{}' requires subscript(s)",
+                prop.name
+            ));
+        }
         match prop.read_specifier.as_ref() {
             Some(spec) => {
                 let name = Self::specifier_name(spec);
                 if let Value::Object { fields, .. } = recv_val
                     && fields.contains_key(&name.to_lowercase())
                 {
+                    if prop.is_indexed {
+                        return Err(anyhow::anyhow!(
+                            "indexed property '{}' requires method accessors",
+                            prop.name
+                        ));
+                    }
                     return Ok(Self::read_field_path(recv_val, name));
                 }
                 let (decl_class, method) = self.find_method_ctx(class_name, name).ok_or_else(|| {
@@ -1304,7 +1454,7 @@ impl Interpreter {
                 let (result, _) = self.invoke_method(
                     recv_val.clone(),
                     &method,
-                    &[],
+                    index_args,
                     writeback,
                     &decl_class,
                 )?;
@@ -1315,21 +1465,35 @@ impl Interpreter {
     }
 
     /// Write a property through its `write` specifier: a field name writes the
-    /// field directly; a method name invokes the setter with the value.
+    /// field directly; a method name invokes the setter with index args plus
+    /// the value as the final argument.
     fn write_property(
         &mut self,
         recv_val: &Value,
         class_name: &str,
         prop: &PropertyDecl,
+        index_args: &[Value],
         value: Value,
         writeback: Option<&str>,
     ) -> Result<()> {
+        if prop.is_indexed && index_args.is_empty() {
+            return Err(anyhow::anyhow!(
+                "indexed property '{}' requires subscript(s)",
+                prop.name
+            ));
+        }
         match prop.write_specifier.as_ref() {
             Some(spec) => {
                 let name = Self::specifier_name(spec);
                 if let Value::Object { fields, .. } = recv_val
                     && fields.contains_key(&name.to_lowercase())
                 {
+                    if prop.is_indexed {
+                        return Err(anyhow::anyhow!(
+                            "indexed property '{}' requires method accessors",
+                            prop.name
+                        ));
+                    }
                     let mut obj = recv_val.clone();
                     Self::write_field_path(&mut obj, name, value);
                     if let Some(path) = writeback {
@@ -1340,10 +1504,12 @@ impl Interpreter {
                 let (decl_class, method) = self.find_method_ctx(class_name, name).ok_or_else(|| {
                     anyhow::anyhow!("property '{}' write accessor '{}' not found", prop.name, name)
                 })?;
+                let mut args = index_args.to_vec();
+                args.push(value);
                 let (_, final_self) = self.invoke_method(
                     recv_val.clone(),
                     &method,
-                    &[value],
+                    &args,
                     None,
                     &decl_class,
                 )?;
@@ -1871,6 +2037,7 @@ mod tests {
             procedures: vec![],
             functions: vec![],
             classes: vec![],
+            interfaces: vec![],
             statements: vec![],
         };
 

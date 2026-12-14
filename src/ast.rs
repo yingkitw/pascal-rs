@@ -311,6 +311,7 @@ pub struct Block {
     pub procedures: Vec<ProcedureDecl>,
     pub functions: Vec<FunctionDecl>,
     pub classes: Vec<ClassDecl>,
+    pub interfaces: Vec<InterfaceDecl>,
     pub statements: Vec<Statement>,
 }
 
@@ -323,6 +324,7 @@ impl Block {
             procedures: vec![],
             functions: vec![],
             classes: vec![],
+            interfaces: vec![],
             statements: vec![],
         }
     }
@@ -335,6 +337,7 @@ impl Block {
             procedures: vec![],
             functions: vec![],
             classes: vec![],
+            interfaces: vec![],
             statements,
         }
     }

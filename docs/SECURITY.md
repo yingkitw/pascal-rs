@@ -17,7 +17,9 @@ Include:
 
 ## Dependency scanning
 
-There is no CI pipeline configured yet (`.github/workflows/` does not exist). Run the audit locally before merging dependency changes:
+CI runs `cargo audit` (via `rustsec/audit-check`) on every push and PR — see the `audit` job in `.github/workflows/ci.yml`. Dependabot opens weekly PRs for Cargo dependency updates (`.github/dependabot.yml`).
+
+To audit locally before merging dependency changes:
 
 ```bash
 cargo install cargo-audit

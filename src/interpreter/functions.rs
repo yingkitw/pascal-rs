@@ -168,6 +168,7 @@ mod tests {
             procedures: vec![],
             functions: vec![],
             classes: vec![],
+            interfaces: vec![],
             statements: Vec::new() 
         };
         let params = vec![
@@ -198,6 +199,7 @@ mod tests {
             procedures: vec![],
             functions: vec![],
             classes: vec![],
+            interfaces: vec![],
             statements: Vec::new() 
         };
         let function = UserFunction::new(
@@ -232,6 +234,7 @@ mod tests {
             procedures: vec![],
             functions: vec![],
             classes: vec![],
+            interfaces: vec![],
             statements: Vec::new() 
         };
         let ast_func = FunctionDecl {

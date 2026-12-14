@@ -34,6 +34,9 @@ pub struct Parser<'a> {
     current_location: SourceLocation,
     errors: Vec<ParseError>,
     generic_params: Vec<String>,
+    /// Names of interface types seen so far — used to disambiguate the
+    /// `class(Ancestor, ...)` list (an ancestor may be an interface).
+    interface_names: Vec<String>,
 }
 
 impl<'a> Parser<'a> {
@@ -49,6 +52,7 @@ impl<'a> Parser<'a> {
             current_location: location,
             errors: Vec::new(),
             generic_params: Vec::new(),
+            interface_names: Vec::new(),
         }
     }
 

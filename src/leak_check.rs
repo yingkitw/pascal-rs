@@ -107,6 +107,7 @@ mod tests {
                 procedures: vec![],
                 functions: vec![],
                 classes: vec![],
+                interfaces: vec![],
                 statements: vec![Stmt::Assignment {
                     target: crate::ast::Expr::Variable("x".to_string()),
                     value: crate::ast::Expr::Literal(crate::ast::Literal::Integer(1)),

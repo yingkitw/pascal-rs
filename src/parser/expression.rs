@@ -383,6 +383,7 @@ impl<'a> Parser<'a> {
                 procedures: vec![],
                 functions: vec![],
                 classes: vec![],
+                interfaces: vec![],
                 statements: stmts,
             }
         } else {

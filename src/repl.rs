@@ -89,6 +89,7 @@ fn build_repl_program(statements: &[Statement]) -> Program {
             procedures: vec![],
             functions: vec![],
             classes: vec![],
+            interfaces: vec![],
             statements: statements.to_vec(),
         },
     }

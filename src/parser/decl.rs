@@ -124,6 +124,7 @@ impl<'a> Parser<'a> {
         let mut procedures = vec![];
         let mut functions = vec![];
         let mut classes = vec![];
+        let mut interfaces = vec![];
 
         loop {
             if self.check(Token::Const) {
@@ -162,6 +163,14 @@ impl<'a> Parser<'a> {
                         if let Ok(mut class_decl) = self.parse_class_decl_after_keyword() {
                             class_decl.name = name;
                             classes.push(class_decl);
+                        }
+                    } else if self.check(Token::Interface) {
+                        // `IFoo = interface ... end;` — method signatures only.
+                        self.advance();
+                        if let Ok(mut iface) = self.parse_interface_decl_after_keyword() {
+                            iface.name = name;
+                            self.interface_names.push(iface.name.clone());
+                            interfaces.push(iface);
                         }
                     } else if let Ok(type_def) = self.parse_type() {
                         types.push(crate::ast::TypeDecl {
@@ -232,7 +241,96 @@ impl<'a> Parser<'a> {
             procedures,
             functions,
             classes,
+            interfaces,
             statements,
+        })
+    }
+
+    /// Whether `name` matches an interface declared earlier in this parse.
+    fn is_known_interface(&self, name: &str) -> bool {
+        self.interface_names
+            .iter()
+            .any(|i| i.eq_ignore_ascii_case(name))
+    }
+
+    /// Parse an interface declaration body after `IFoo = interface`.
+    /// The interface name was already consumed by the type-section loop.
+    /// Syntax: `[ ( ParentIface ) ] method-sigs... end`
+    /// Method signatures have no bodies: `procedure P(x: T);` / `function F: T;`
+    fn parse_interface_decl_after_keyword(&mut self) -> ParseResult<crate::ast::InterfaceDecl> {
+        use crate::ast::{InterfaceDecl, MethodDecl, FieldVisibility};
+
+        let mut parent = None;
+        if self.check(Token::LeftParen) {
+            self.advance();
+            if let Some(Token::Identifier(n)) = self.peek() {
+                parent = Some(n.clone());
+                self.advance();
+            }
+            self.consume_or_skip(Token::RightParen, &[Token::End]);
+        }
+
+        let mut methods = vec![];
+        loop {
+            match self.peek() {
+                Some(Token::End) => {
+                    self.advance();
+                    break;
+                }
+                Some(Token::Procedure) | Some(Token::Function) => {
+                    let is_function = matches!(self.peek(), Some(Token::Function));
+                    self.advance();
+                    let mname = match self.peek() {
+                        Some(Token::Identifier(n)) => {
+                            let n = n.clone();
+                            self.advance();
+                            n
+                        }
+                        _ => {
+                            return Err(ParseError::UnexpectedToken(
+                                "expected interface method name".to_string(),
+                            ))
+                        }
+                    };
+                    let params = self.parse_parameters()?;
+                    let return_type = if is_function && self.check(Token::Colon) {
+                        self.advance();
+                        Some(self.parse_type()?)
+                    } else {
+                        None
+                    };
+                    self.consume_or_skip(Token::Semicolon, &[Token::End, Token::Procedure, Token::Function]);
+                    methods.push(MethodDecl {
+                        name: mname,
+                        parameters: params,
+                        return_type,
+                        block: None,
+                        visibility: FieldVisibility::Public,
+                        is_class_method: false,
+                        is_virtual: true,
+                        is_abstract: true,
+                        is_override: false,
+                        is_overload: false,
+                        is_static: false,
+                        is_constructor: false,
+                        is_destructor: false,
+                    });
+                }
+                _ => {
+                    // Skip stray tokens to avoid infinite loops.
+                    self.advance();
+                }
+            }
+        }
+
+        // The interface name was consumed by the type-section loop as `name`;
+        // the caller assigns it (mirrors parse_class_decl_after_keyword usage).
+        Ok(InterfaceDecl {
+            name: String::new(),
+            parent,
+            methods,
+            properties: vec![],
+            visibility: FieldVisibility::Public,
         })
     }
 
@@ -688,25 +786,27 @@ impl<'a> Parser<'a> {
         // Parse '= class' (the '=' was already consumed by the type section parser)
         // The 'class' keyword was already consumed before calling this method
 
-        // Parse optional parent class: (TParent)
+        // Parse optional ancestor list: (TParent, IInterface, ...)
+        // Identifiers matching a known interface name go to `interfaces`;
+        // the first non-interface identifier is the parent class.
         let mut parent = None;
         let mut iface_list = vec![];
         if self.check(Token::LeftParen) {
             self.advance();
-            // First identifier is parent class
-            if let Some(Token::Identifier(n)) = self.peek() {
+            while let Some(Token::Identifier(n)) = self.peek() {
                 let n = n.clone();
                 self.advance();
-                parent = Some(n);
-            }
-            // Additional comma-separated identifiers are interfaces
-            while self.check(Token::Comma) {
-                self.advance();
-                if let Some(Token::Identifier(n)) = self.peek() {
-                    let n = n.clone();
-                    self.advance();
+                if self.is_known_interface(&n) {
+                    iface_list.push(n);
+                } else if parent.is_none() {
+                    parent = Some(n);
+                } else {
                     iface_list.push(n);
                 }
+                if !self.check(Token::Comma) {
+                    break;
+                }
+                self.advance();
             }
             self.consume_or_skip(
                 Token::RightParen,
@@ -839,23 +939,27 @@ impl<'a> Parser<'a> {
     /// `type TFoo = class ...`). The returned ClassDecl has an empty
     /// `name` field that the caller fills in.
     fn parse_class_decl_after_keyword(&mut self) -> ParseResult<ClassDecl> {
-        // Skip the optional parent class: (TParent)
+        // Skip the optional ancestor list: (TParent, IInterface, ...)
+        // Identifiers matching a known interface name go to `interfaces`;
+        // the first non-interface identifier is the parent class.
         let mut parent = None;
         let mut iface_list = vec![];
         if self.check(Token::LeftParen) {
             self.advance();
-            if let Some(Token::Identifier(n)) = self.peek() {
+            while let Some(Token::Identifier(n)) = self.peek() {
                 let n = n.clone();
                 self.advance();
-                parent = Some(n);
-            }
-            while self.check(Token::Comma) {
-                self.advance();
-                if let Some(Token::Identifier(n)) = self.peek() {
-                    let n = n.clone();
-                    self.advance();
+                if self.is_known_interface(&n) {
+                    iface_list.push(n);
+                } else if parent.is_none() {
+                    parent = Some(n);
+                } else {
                     iface_list.push(n);
                 }
+                if !self.check(Token::Comma) {
+                    break;
+                }
+                self.advance();
             }
             self.consume_or_skip(
                 Token::RightParen,
@@ -1133,6 +1237,36 @@ impl<'a> Parser<'a> {
             }
         };
 
+        // Indexed property: `property Items[Index: Integer]: string read ...`
+        let mut is_indexed = false;
+        let mut index_parameters = vec![];
+        if self.check(Token::LeftBracket) {
+            self.advance();
+            is_indexed = true;
+            while let Some(Token::Identifier(n)) = self.peek() {
+                let pname = n.clone();
+                self.advance();
+                self.consume_or_skip(Token::Colon, &[Token::RightBracket, Token::Comma, Token::Semicolon]);
+                let ptype = self
+                    .parse_type()
+                    .unwrap_or(Type::Simple(SimpleType::Integer));
+                index_parameters.push(crate::ast::Parameter {
+                    name: pname,
+                    param_type: ptype,
+                    is_var: false,
+                    is_const: false,
+                    is_out: false,
+                    default_value: None,
+                });
+                if self.check(Token::Comma) || self.check(Token::Semicolon) {
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+            self.consume_or_skip(Token::RightBracket, &[Token::Colon]);
+        }
+
         self.consume_or_skip(Token::Colon, &[Token::Semicolon, Token::End]);
         let property_type = self
             .parse_type()
@@ -1190,8 +1324,8 @@ impl<'a> Parser<'a> {
             stored_field: None,
             default_value,
             visibility,
-            is_indexed: false,
-            index_parameters: vec![],
+            is_indexed,
+            index_parameters,
         })
     }
 

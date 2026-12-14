@@ -530,6 +530,7 @@ mod tests {
             ],
             functions: vec![],
             classes: vec![],
+            interfaces: vec![],
             statements: vec![Stmt::ProcedureCall {
                 name: "Used".to_string(),
                 arguments: vec![],

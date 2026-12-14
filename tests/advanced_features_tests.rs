@@ -497,3 +497,154 @@ end.
     let interp = run_source(src);
     assert_eq!(interp.get_variable_value("r"), Some(Value::Integer(8)));
 }
+
+#[test]
+fn test_interface_type_decl_and_is_check() {
+    let src = r#"
+program IfaceDemo;
+type
+  IGreeter = interface
+    function Greet: string;
+  end;
+  TDog = class(IGreeter)
+    FName: string;
+    constructor Create(n: string);
+    begin FName := n; end;
+    function Greet: string;
+    begin Greet := 'woof ' + FName; end;
+  end;
+var
+  d: TDog;
+  g: string;
+  is_greeter, is_other: boolean;
+begin
+  d := TDog.Create('rex');
+  g := d.Greet;
+  is_greeter := d is IGreeter;
+  is_other := d is IName;
+end.
+"#;
+    // IName is undeclared — `is` against an unknown interface is simply false.
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("g"), Some(Value::String("woof rex".to_string())));
+    assert_eq!(interp.get_variable_value("is_greeter"), Some(Value::Boolean(true)));
+    assert_eq!(interp.get_variable_value("is_other"), Some(Value::Boolean(false)));
+}
+
+#[test]
+fn test_interface_inheritance_is_check() {
+    let src = r#"
+program IfaceInherit;
+type
+  IBase = interface
+    procedure Init;
+  end;
+  IDerived = interface(IBase)
+    function Name: string;
+  end;
+  TImpl = class(IDerived)
+    V: integer;
+    constructor Create;
+    begin end;
+    procedure Init;
+    begin V := 42; end;
+    function Name: string;
+    begin Name := 'impl'; end;
+  end;
+var
+  o: TImpl;
+  is_derived, is_base: boolean;
+begin
+  o := TImpl.Create;
+  o.Init;
+  is_derived := o is IDerived;
+  is_base := o is IBase;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("is_derived"), Some(Value::Boolean(true)));
+    assert_eq!(interp.get_variable_value("is_base"), Some(Value::Boolean(true)));
+}
+
+#[test]
+fn test_class_missing_interface_method_errors() {
+    let src = r#"
+program IfaceBad;
+type
+  IFoo = interface
+    function A: integer;
+    function B: integer;
+  end;
+  TBad = class(IFoo)
+    function A: integer;
+    begin A := 1; end;
+  end;
+var
+  o: TBad;
+begin
+  o := TBad.Create;
+end.
+"#;
+    let mut parser = Parser::new(src);
+    let program = parser.parse_program().expect("parse should succeed");
+    let mut interp = Interpreter::new(false);
+    let err = interp.run_program(&program).unwrap_err();
+    assert!(err.to_string().contains("does not implement interface"));
+}
+
+#[test]
+fn test_indexed_property_read_write() {
+    let src = r#"
+program IdxProp;
+type
+  TBag = class
+    Base: integer;
+    constructor Create;
+    begin Base := 100; end;
+    function GetItem(Index: integer): integer;
+    begin GetItem := Base + Index; end;
+    procedure SetItem(Index: integer; Value: integer);
+    begin Base := Base + Index + Value; end;
+    property Items[Index: integer]: integer read GetItem write SetItem;
+  end;
+var
+  b: TBag;
+  x, y: integer;
+begin
+  b := TBag.Create;
+  x := b.Items[2];
+  b.Items[3] := 5;
+  y := b.Items[1];
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("x"), Some(Value::Integer(102)));
+    assert_eq!(interp.get_variable_value("y"), Some(Value::Integer(109)));
+}
+
+#[test]
+fn test_indexed_property_multi_subscript_and_self() {
+    let src = r#"
+program IdxPropMulti;
+type
+  TGrid = class
+    V: integer;
+    constructor Create;
+    begin V := 7; end;
+    function Cell(A: integer; B: integer): integer;
+    begin Cell := V + A * 10 + B; end;
+    property Cells[A: integer; B: integer]: integer read Cell;
+    function ViaSelf: integer;
+    begin ViaSelf := self.Cells[2, 3]; end;
+  end;
+var
+  g: TGrid;
+  r: integer;
+begin
+  g := TGrid.Create;
+  r := g.Cells[1, 2] + g.ViaSelf;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("r"), Some(Value::Integer(49)));
+}

@@ -143,8 +143,8 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `constructor` / `destructor` | ✅ | ✅ constructor dispatch / ❌ destructor never invoked |
 | `virtual` / `override` / `abstract` | ✅ | ✅ override dispatch (most-derived method wins); `abstract` not enforced |
 | `private` / `protected` / `public` / `published` | ✅ | ⚠️ parsed, not enforced |
-| `property` with `read` / `write` | ✅ | ✅ (field + method accessors; indexed unsupported) |
-| `interface` declarations | ✅ (AST) | ⚠️ partial |
+| `property` with `read` / `write` | ✅ | ✅ (field + method accessors; indexed properties supported) |
+| `interface` declarations | ✅ (`type` section, method signatures) | ✅ conformance validation + `is`/`as` (interface inheritance chains; calls dispatch on the concrete object) |
 | inheritance `class(TParent)` | ✅ | ✅ |
 | `try` / `except` / `finally` | ✅ | ✅ |
 | `raise` | ✅ | ✅ |
@@ -238,6 +238,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **367** | **✅ All passing** |
+| **Total** | **372** | **✅ All passing** |
 
 Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.
