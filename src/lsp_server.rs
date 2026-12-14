@@ -2,7 +2,7 @@
 //!
 //! Build with `--features lsp` and run: `pascal lsp`
 
-use crate::ide::{completions_at, hover_at, parse_diagnostics, CompletionKind};
+use crate::ide::{CompletionKind, completions_at, hover_at, parse_diagnostics};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -48,9 +48,7 @@ impl PascalLanguageServer {
             })
             .collect();
 
-        self.client
-            .publish_diagnostics(uri, diags, None)
-            .await;
+        self.client.publish_diagnostics(uri, diags, None).await;
     }
 }
 
@@ -128,13 +126,19 @@ impl LanguageServer for PascalLanguageServer {
 
         self.documents.write().await.insert(
             uri.clone(),
-            Document { text: text.clone(), version },
+            Document {
+                text: text.clone(),
+                version,
+            },
         );
         self.publish_diagnostics(uri, &text).await;
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
-        self.documents.write().await.remove(&params.text_document.uri);
+        self.documents
+            .write()
+            .await
+            .remove(&params.text_document.uri);
     }
 
     async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {
@@ -146,16 +150,17 @@ impl LanguageServer for PascalLanguageServer {
             return Ok(None);
         };
 
-        let items: Vec<CompletionItem> = completions_at(&doc.text, pos.line as usize, pos.character as usize)
-            .into_iter()
-            .map(|c| CompletionItem {
-                label: c.label,
-                kind: Some(completion_kind_to_lsp(c.kind)),
-                detail: c.detail,
-                documentation: c.documentation.map(|d| Documentation::String(d)),
-                ..Default::default()
-            })
-            .collect();
+        let items: Vec<CompletionItem> =
+            completions_at(&doc.text, pos.line as usize, pos.character as usize)
+                .into_iter()
+                .map(|c| CompletionItem {
+                    label: c.label,
+                    kind: Some(completion_kind_to_lsp(c.kind)),
+                    detail: c.detail,
+                    documentation: c.documentation.map(|d| Documentation::String(d)),
+                    ..Default::default()
+                })
+                .collect();
 
         Ok(Some(CompletionResponse::Array(items)))
     }

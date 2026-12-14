@@ -26,9 +26,10 @@ impl IncrementalCache {
         let path = Self::path(project_root);
         if path.exists()
             && let Ok(content) = std::fs::read_to_string(&path)
-                && let Ok(cache) = serde_json::from_str(&content) {
-                    return cache;
-                }
+            && let Ok(cache) = serde_json::from_str(&content)
+        {
+            return cache;
+        }
         Self::default()
     }
 

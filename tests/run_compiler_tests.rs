@@ -6,7 +6,9 @@ use pascal::parser::Parser;
 // Helper to generate code
 fn generate_code(source: &str) -> Result<String, String> {
     let mut parser = Parser::new(source);
-    let _program = parser.parse_program().map_err(|e| format!("Parse error: {:?}", e))?;
+    let _program = parser
+        .parse_program()
+        .map_err(|e| format!("Parse error: {:?}", e))?;
 
     // For now, we just verify parsing works
     // Code generation would require converting Program to Unit

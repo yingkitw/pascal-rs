@@ -5,12 +5,11 @@ use std::collections::HashMap;
 use crate::ast::{Block, Expr, FunctionDecl, Literal, Program, Stmt};
 use crate::enhanced_error::CompilerError;
 
+use super::Optimizer;
 use super::advanced::{AdvancedOptimizer, CSEOptimizer, FunctionInliner, LoopOptimizer};
 use super::modular_pipeline::{
-    OptimizationContext, OptimizationLevel, OptimizationPass, OptimizationResult,
-    OptimizationStats,
+    OptimizationContext, OptimizationLevel, OptimizationPass, OptimizationResult, OptimizationStats,
 };
-use super::Optimizer;
 
 fn optimize_expr_in_place(expr: &mut Expr, optimizer: &Optimizer) {
     *expr = optimizer.optimize_expr(expr);
@@ -88,7 +87,9 @@ fn optimize_stmt_tree(stmt: &mut Stmt, optimizer: &Optimizer) -> bool {
                 changed |= optimize_stmt_tree(s, optimizer);
             }
         }
-        Stmt::For { start, end, body, .. } => {
+        Stmt::For {
+            start, end, body, ..
+        } => {
             optimize_expr_in_place(start, optimizer);
             optimize_expr_in_place(end, optimizer);
             for s in body {
@@ -186,7 +187,9 @@ fn apply_advanced_expr(block: &mut Block, advanced: &mut AdvancedOptimizer) -> u
                     walk_stmt(s, advanced, mods);
                 }
             }
-            Stmt::For { start, end, body, .. } => {
+            Stmt::For {
+                start, end, body, ..
+            } => {
                 walk_expr(start, advanced, mods);
                 walk_expr(end, advanced, mods);
                 for s in body {
@@ -237,25 +240,32 @@ fn inline_functions_in_block(block: &mut Block, inliner: &mut FunctionInliner) -
 
     let mut modifications = 0;
 
-    fn inline_stmt(stmt: &mut Stmt, functions: &HashMap<String, FunctionDecl>, inliner: &mut FunctionInliner, mods: &mut usize) {
+    fn inline_stmt(
+        stmt: &mut Stmt,
+        functions: &HashMap<String, FunctionDecl>,
+        inliner: &mut FunctionInliner,
+        mods: &mut usize,
+    ) {
         match stmt {
             Stmt::Assignment {
                 target,
                 value: Expr::FunctionCall { name, arguments },
             } if functions.contains_key(&name.to_lowercase()) => {
                 if let Some(func) = functions.get(&name.to_lowercase())
-                    && inliner.should_inline(func) {
-                        let inlined = inliner.inline_call(func, arguments);
-                        if let Expr::Variable(var) = target
-                            && let Some(last) = inlined.last()
-                                && let Stmt::Assignment { value, .. } = last {
-                                    *stmt = Stmt::Assignment {
-                                        target: Expr::Variable(var.clone()),
-                                        value: value.clone(),
-                                    };
-                                    *mods += 1;
-                                }
+                    && inliner.should_inline(func)
+                {
+                    let inlined = inliner.inline_call(func, arguments);
+                    if let Expr::Variable(var) = target
+                        && let Some(last) = inlined.last()
+                        && let Stmt::Assignment { value, .. } = last
+                    {
+                        *stmt = Stmt::Assignment {
+                            target: Expr::Variable(var.clone()),
+                            value: value.clone(),
+                        };
+                        *mods += 1;
                     }
+                }
             }
             Stmt::Block(b) => inline_block(b, functions, inliner, mods),
             Stmt::If {
@@ -281,7 +291,12 @@ fn inline_functions_in_block(block: &mut Block, inliner: &mut FunctionInliner) -
         }
     }
 
-    fn inline_block(block: &mut Block, functions: &HashMap<String, FunctionDecl>, inliner: &mut FunctionInliner, mods: &mut usize) {
+    fn inline_block(
+        block: &mut Block,
+        functions: &HashMap<String, FunctionDecl>,
+        inliner: &mut FunctionInliner,
+        mods: &mut usize,
+    ) {
         for stmt in &mut block.statements {
             inline_stmt(stmt, functions, inliner, mods);
         }
@@ -618,10 +633,12 @@ impl OptimizationPass for RegisterAllocationPass {
         let mut allocator = RegisterAllocator::new();
         if !live_ranges.is_empty() {
             allocator.build_interference_graph(live_ranges);
-            allocator.allocate().map_err(|e| CompilerError::OptimizerError {
-                location: None,
-                message: e.to_string(),
-            })?;
+            allocator
+                .allocate()
+                .map_err(|e| CompilerError::OptimizerError {
+                    location: None,
+                    message: e.to_string(),
+                })?;
         }
 
         let modifications = allocator.get_allocations().len();

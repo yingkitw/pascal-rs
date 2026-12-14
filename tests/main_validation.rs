@@ -2,8 +2,8 @@
 
 #[cfg(test)]
 mod main_validation {
-    use pascal::parser::Parser;
     use pascal::interpreter::Interpreter;
+    use pascal::parser::Parser;
 
     #[test]
     pub fn test_backward_compatibility() {

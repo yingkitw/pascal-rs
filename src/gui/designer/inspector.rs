@@ -1,7 +1,7 @@
 //! Object Inspector: Delphi-style property grid for the selected component
 //! (or the form itself when nothing is selected).
 
-use super::model::{props_for, FormModel, PropKind, PropValue};
+use super::model::{FormModel, PropKind, PropValue, props_for};
 use egui::Color32;
 
 /// Show the inspector panel. `name_buf` is the app-owned rename buffer for
@@ -40,12 +40,18 @@ fn show_form(ui: &mut egui::Ui, form: &mut FormModel) {
     ui.horizontal(|ui| {
         ui.label("Width");
         let mut w = form.width;
-        if ui.add(egui::DragValue::new(&mut w).speed(4).range(50.0..=4000.0)).changed() {
+        if ui
+            .add(egui::DragValue::new(&mut w).speed(4).range(50.0..=4000.0))
+            .changed()
+        {
             form.width = w.clamp(50, 4000);
         }
         ui.label("Height");
         let mut h = form.height;
-        if ui.add(egui::DragValue::new(&mut h).speed(4).range(50.0..=4000.0)).changed() {
+        if ui
+            .add(egui::DragValue::new(&mut h).speed(4).range(50.0..=4000.0))
+            .changed()
+        {
             form.height = h.clamp(50, 4000);
         }
     });
@@ -60,7 +66,10 @@ fn show_form(ui: &mut egui::Ui, form: &mut FormModel) {
 fn show_control(ui: &mut egui::Ui, form: &mut FormModel, i: usize, name_buf: &mut String) {
     let kind = form.controls[i].kind;
 
-    header(ui, &format!("{} ({})", form.controls[i].name, kind.pascal_type()));
+    header(
+        ui,
+        &format!("{} ({})", form.controls[i].name, kind.pascal_type()),
+    );
 
     // Name property with rename-on-change semantics.
     if *name_buf != form.controls[i].name {
@@ -102,7 +111,10 @@ fn show_control(ui: &mut egui::Ui, form: &mut FormModel, i: usize, name_buf: &mu
                 .or_default()
                 .clone();
             let mut buf = handler;
-            if ui.add(egui::TextEdit::singleline(&mut buf).desired_width(110.0)).changed() {
+            if ui
+                .add(egui::TextEdit::singleline(&mut buf).desired_width(110.0))
+                .changed()
+            {
                 let sanitized: String = buf
                     .chars()
                     .filter(|c| c.is_alphanumeric() || *c == '_')
@@ -112,14 +124,20 @@ fn show_control(ui: &mut egui::Ui, form: &mut FormModel, i: usize, name_buf: &mu
         });
     }
     ui.label(
-        egui::RichText::new("Double-click a component on the canvas\nto create its OnClick handler.")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Double-click a component on the canvas\nto create its OnClick handler.",
+        )
+        .small()
+        .weak(),
     );
 }
 
 fn current_value(form: &FormModel, i: usize, name: &str, default: &PropValue) -> PropValue {
-    form.controls[i].props.get(name).cloned().unwrap_or_else(|| default.clone())
+    form.controls[i]
+        .props
+        .get(name)
+        .cloned()
+        .unwrap_or_else(|| default.clone())
 }
 
 fn edit_prop(
@@ -156,8 +174,15 @@ fn edit_prop(
                 .add(egui::color_picker::color_edit_button_srgba(&mut color))
                 .changed()
             {
-                form.controls[i]
-                    .set_prop(name, PropValue::Color(format!("#{:02x}{:02x}{:02x}", color.r(), color.g(), color.b())));
+                form.controls[i].set_prop(
+                    name,
+                    PropValue::Color(format!(
+                        "#{:02x}{:02x}{:02x}",
+                        color.r(),
+                        color.g(),
+                        color.b()
+                    )),
+                );
             }
         }
         PropKind::Enum(choices) => {
@@ -166,10 +191,7 @@ fn edit_prop(
                 .selected_text(&current)
                 .show_ui(ui, |ui| {
                     for choice in choices {
-                        if ui
-                            .selectable_label(current == *choice, *choice)
-                            .clicked()
-                        {
+                        if ui.selectable_label(current == *choice, *choice).clicked() {
                             form.controls[i].set_prop(name, PropValue::Text(choice.to_string()));
                         }
                     }

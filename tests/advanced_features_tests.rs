@@ -8,7 +8,9 @@ fn run_source(source: &str) -> Interpreter {
     let mut parser = Parser::new(source);
     let program = parser.parse_program().expect("parse should succeed");
     let mut interp = Interpreter::new(false);
-    interp.run_program(&program).expect("interpret should succeed");
+    interp
+        .run_program(&program)
+        .expect("interpret should succeed");
     interp
 }
 
@@ -326,9 +328,18 @@ begin
 end.
 "#;
     let interp = run_source(src);
-    assert_eq!(interp.get_variable_value("is_base"), Some(Value::Boolean(true)));
-    assert_eq!(interp.get_variable_value("is_child"), Some(Value::Boolean(false)));
-    assert_eq!(interp.get_variable_value("is_int"), Some(Value::Boolean(false)));
+    assert_eq!(
+        interp.get_variable_value("is_base"),
+        Some(Value::Boolean(true))
+    );
+    assert_eq!(
+        interp.get_variable_value("is_child"),
+        Some(Value::Boolean(false))
+    );
+    assert_eq!(
+        interp.get_variable_value("is_int"),
+        Some(Value::Boolean(false))
+    );
 }
 
 #[test]
@@ -526,9 +537,18 @@ end.
 "#;
     // IName is undeclared — `is` against an unknown interface is simply false.
     let interp = run_source(src);
-    assert_eq!(interp.get_variable_value("g"), Some(Value::String("woof rex".to_string())));
-    assert_eq!(interp.get_variable_value("is_greeter"), Some(Value::Boolean(true)));
-    assert_eq!(interp.get_variable_value("is_other"), Some(Value::Boolean(false)));
+    assert_eq!(
+        interp.get_variable_value("g"),
+        Some(Value::String("woof rex".to_string()))
+    );
+    assert_eq!(
+        interp.get_variable_value("is_greeter"),
+        Some(Value::Boolean(true))
+    );
+    assert_eq!(
+        interp.get_variable_value("is_other"),
+        Some(Value::Boolean(false))
+    );
 }
 
 #[test]
@@ -562,8 +582,14 @@ begin
 end.
 "#;
     let interp = run_source(src);
-    assert_eq!(interp.get_variable_value("is_derived"), Some(Value::Boolean(true)));
-    assert_eq!(interp.get_variable_value("is_base"), Some(Value::Boolean(true)));
+    assert_eq!(
+        interp.get_variable_value("is_derived"),
+        Some(Value::Boolean(true))
+    );
+    assert_eq!(
+        interp.get_variable_value("is_base"),
+        Some(Value::Boolean(true))
+    );
 }
 
 #[test]

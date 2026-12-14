@@ -16,7 +16,11 @@ fn emit_prop(lines: &mut Vec<String>, name: &str, value: &PropValue) {
         }
         PropValue::Int(v) => v.to_string(),
         PropValue::Bool(b) => {
-            if *b { "True".to_string() } else { "False".to_string() }
+            if *b {
+                "True".to_string()
+            } else {
+                "False".to_string()
+            }
         }
         PropValue::Color(s) => s.clone(),
     };
@@ -32,9 +36,16 @@ fn emit_prop(lines: &mut Vec<String>, name: &str, value: &PropValue) {
 pub fn generate_dfm(form: &FormModel) -> String {
     let mut out = String::new();
     out.push_str(&format!("object {}: TForm\n", form.name));
-    out.push_str(&format!("  Left = 0\n  Top = 0\n  Width = {}\n  Height = {}\n", form.width, form.height));
+    out.push_str(&format!(
+        "  Left = 0\n  Top = 0\n  Width = {}\n  Height = {}\n",
+        form.width, form.height
+    ));
     for control in &form.controls {
-        out.push_str(&format!("  {}: {}\n", control.name, control.kind.pascal_type()));
+        out.push_str(&format!(
+            "  {}: {}\n",
+            control.name,
+            control.kind.pascal_type()
+        ));
         for spec in super::model::props_for(control.kind) {
             if let Some(value) = control.props.get(spec.name) {
                 // Skip defaults to keep the .dfm compact? Delphi emits all —
@@ -76,7 +87,11 @@ pub fn generate_unit(form: &FormModel, unit_name: &str) -> String {
     out.push_str("interface\n\nuses\n  GuiRuntime; { pascal-rs GUI runtime (planned) }\n\n");
     out.push_str(&format!("type\n  T{} = class(TForm)\n", form.name));
     for control in &form.controls {
-        out.push_str(&format!("    {}: {};\n", control.name, control.kind.pascal_type()));
+        out.push_str(&format!(
+            "    {}: {};\n",
+            control.name,
+            control.kind.pascal_type()
+        ));
     }
     // Collect unique non-empty event handlers across all controls.
     let mut handlers: Vec<&String> = Vec::new();
@@ -117,7 +132,9 @@ mod tests {
         form.height = 300;
         let idx = form.add_control_at(ControlKind::Button, 24, 24);
         form.controls[idx].set_prop("Caption", PropValue::Text("OK".into()));
-        form.controls[idx].events.insert("OnClick".into(), "Button1Click".into());
+        form.controls[idx]
+            .events
+            .insert("OnClick".into(), "Button1Click".into());
         form.add_control_at(ControlKind::Edit, 24, 64);
         form
     }

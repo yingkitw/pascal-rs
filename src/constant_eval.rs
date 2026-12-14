@@ -3,7 +3,7 @@
 //! Evaluates constant expressions at compile time (e.g. const x = 1 + 2).
 
 use crate::ast::{Expr, Literal};
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 
 /// Evaluate a constant expression at compile time.
 /// Returns None if the expression is not constant (contains variables, function calls, etc.).
@@ -123,7 +123,12 @@ fn eval_binary_op(op: &str, left: &Literal, right: &Literal) -> Result<Literal> 
             }
         }
 
-        _ => Err(anyhow!("Cannot evaluate {} for {:?} and {:?}", op, left, right)),
+        _ => Err(anyhow!(
+            "Cannot evaluate {} for {:?} and {:?}",
+            op,
+            left,
+            right
+        )),
     }
 }
 

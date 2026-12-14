@@ -1,7 +1,7 @@
 //! Package dependency resolution: path, git, registry, and dependency graphs.
 
 use crate::build_system::{DependencySpec, Manifest};
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -42,7 +42,9 @@ pub struct DependencyResolver {
 impl DependencyResolver {
     pub fn new(project_root: &Path, verbose: bool) -> Self {
         let cache_dir = project_root.join(".pascal");
-        let registry_url = std::env::var("PASCAL_REGISTRY").ok().filter(|s| !s.is_empty());
+        let registry_url = std::env::var("PASCAL_REGISTRY")
+            .ok()
+            .filter(|s| !s.is_empty());
         Self {
             project_root: project_root.to_path_buf(),
             cache_dir,
@@ -72,20 +74,37 @@ impl DependencyResolver {
                     return self.resolve_path(name, path, detail.version.as_deref());
                 }
                 if let Some(git_url) = &detail.git {
-                    return self.resolve_git(name, git_url, detail.branch.as_deref(), detail.version.as_deref());
+                    return self.resolve_git(
+                        name,
+                        git_url,
+                        detail.branch.as_deref(),
+                        detail.version.as_deref(),
+                    );
                 }
                 if let Some(ver) = &detail.version {
                     return self.resolve_registry(name, ver);
                 }
-                Err(anyhow!("Dependency '{}' has no path, git, or version", name))
+                Err(anyhow!(
+                    "Dependency '{}' has no path, git, or version",
+                    name
+                ))
             }
         }
     }
 
-    fn resolve_path(&self, name: &str, rel_path: &str, version: Option<&str>) -> Result<ResolvedDependency> {
+    fn resolve_path(
+        &self,
+        name: &str,
+        rel_path: &str,
+        version: Option<&str>,
+    ) -> Result<ResolvedDependency> {
         let abs = self.project_root.join(rel_path);
         if !abs.exists() {
-            return Err(anyhow!("Dependency '{}' path not found: {}", name, abs.display()));
+            return Err(anyhow!(
+                "Dependency '{}' path not found: {}",
+                name,
+                abs.display()
+            ));
         }
         if self.verbose {
             eprintln!("  resolved {} from path {}", name, abs.display());
@@ -127,14 +146,20 @@ impl DependencyResolver {
     }
 
     fn resolve_registry(&self, name: &str, version: &str) -> Result<ResolvedDependency> {
-        let cache_path = self.cache_dir.join("registry").join(format!("{}-{}", name, version));
+        let cache_path = self
+            .cache_dir
+            .join("registry")
+            .join(format!("{}-{}", name, version));
         if cache_path.exists() {
             let src = self.find_src_dir(&cache_path);
             return Ok(ResolvedDependency {
                 name: name.to_string(),
                 version: version.to_string(),
                 source: DependencySource::Registry {
-                    url: self.registry_url.clone().unwrap_or_else(|| "local".to_string()),
+                    url: self
+                        .registry_url
+                        .clone()
+                        .unwrap_or_else(|| "local".to_string()),
                 },
                 path: src,
             });
@@ -160,7 +185,10 @@ impl DependencyResolver {
     }
 
     fn fetch_from_registry(&self, name: &str, version: &str, registry: &str) -> Result<()> {
-        let cache_path = self.cache_dir.join("registry").join(format!("{}-{}", name, version));
+        let cache_path = self
+            .cache_dir
+            .join("registry")
+            .join(format!("{}-{}", name, version));
         if cache_path.exists() {
             return Ok(());
         }
@@ -215,7 +243,10 @@ impl DependencyResolver {
     }
 
     fn git_update(&self, target: &Path, branch: Option<&str>) -> Result<()> {
-        let _ = Command::new("git").args(["fetch", "--depth", "1"]).current_dir(target).status();
+        let _ = Command::new("git")
+            .args(["fetch", "--depth", "1"])
+            .current_dir(target)
+            .status();
         if let Some(b) = branch {
             let status = Command::new("git")
                 .args(["checkout", b])
@@ -225,7 +256,10 @@ impl DependencyResolver {
                 return Err(anyhow!("git checkout {b} failed"));
             }
         }
-        let _ = Command::new("git").args(["pull", "--ff-only"]).current_dir(target).status();
+        let _ = Command::new("git")
+            .args(["pull", "--ff-only"])
+            .current_dir(target)
+            .status();
         Ok(())
     }
 
@@ -267,7 +301,10 @@ impl DependencyResolver {
             let is_last = i + 1 == node.children.len();
             let branch = if is_last { "└── " } else { "├── " };
             let child_prefix = format!("{prefix}{}", if is_last { "    " } else { "│   " });
-            out.push_str(&format!("{prefix}{branch}{} ({})", child.name, child.source));
+            out.push_str(&format!(
+                "{prefix}{branch}{} ({})",
+                child.name, child.source
+            ));
             if !child.children.is_empty() {
                 out.push('\n');
                 out.push_str(&Self::format_tree(child, &child_prefix));
@@ -309,8 +346,14 @@ fn base64_decode(input: &str) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     let mut buf = 0u32;
     let mut bits = 0u32;
-    for b in input.bytes().filter(|&c| c != b'=' && !c.is_ascii_whitespace()) {
-        let val = TABLE.iter().position(|&t| t == b).ok_or_else(|| anyhow!("invalid base64"))? as u32;
+    for b in input
+        .bytes()
+        .filter(|&c| c != b'=' && !c.is_ascii_whitespace())
+    {
+        let val = TABLE
+            .iter()
+            .position(|&t| t == b)
+            .ok_or_else(|| anyhow!("invalid base64"))? as u32;
         buf = (buf << 6) | val;
         bits += 6;
         if bits >= 8 {
@@ -370,9 +413,10 @@ mod tests {
                 src: "src".to_string(),
                 main: None,
             },
-            dependencies: BTreeMap::from([
-                ("utils".to_string(), DependencySpec::Version("1.0".to_string())),
-            ]),
+            dependencies: BTreeMap::from([(
+                "utils".to_string(),
+                DependencySpec::Version("1.0".to_string()),
+            )]),
             build: Default::default(),
             profile: BTreeMap::new(),
             features: BTreeMap::new(),

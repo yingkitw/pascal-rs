@@ -2,8 +2,8 @@
 
 use crate::interpreter::value::Value;
 use anyhow::Result;
-use std::collections::HashMap;
 use rand::Rng;
+use std::collections::HashMap;
 
 /// Built-in function implementation
 pub type BuiltinFn = Box<dyn Fn(&[Value]) -> Result<Value>>;
@@ -56,137 +56,53 @@ impl Builtins {
     /// Register all built-in functions
     pub fn register_builtins(registry: &mut BuiltinRegistry) {
         // I/O functions
-        registry.register(
-            "write".to_string(),
-            1,
-            Box::new(Self::write),
-        );
-        
-        registry.register(
-            "writeln".to_string(),
-            1,
-            Box::new(Self::writeln),
-        );
-        
-        registry.register(
-            "read".to_string(),
-            1,
-            Box::new(Self::read),
-        );
-        
-        registry.register(
-            "readln".to_string(),
-            1,
-            Box::new(Self::readln),
-        );
+        registry.register("write".to_string(), 1, Box::new(Self::write));
+
+        registry.register("writeln".to_string(), 1, Box::new(Self::writeln));
+
+        registry.register("read".to_string(), 1, Box::new(Self::read));
+
+        registry.register("readln".to_string(), 1, Box::new(Self::readln));
 
         // Mathematical functions
-        registry.register(
-            "abs".to_string(),
-            1,
-            Box::new(Self::abs),
-        );
-        
-        registry.register(
-            "sqrt".to_string(),
-            1,
-            Box::new(Self::sqrt),
-        );
-        
-        registry.register(
-            "sin".to_string(),
-            1,
-            Box::new(Self::sin),
-        );
-        
-        registry.register(
-            "cos".to_string(),
-            1,
-            Box::new(Self::cos),
-        );
-        
-        registry.register(
-            "exp".to_string(),
-            1,
-            Box::new(Self::exp),
-        );
-        
-        registry.register(
-            "ln".to_string(),
-            1,
-            Box::new(Self::ln),
-        );
+        registry.register("abs".to_string(), 1, Box::new(Self::abs));
+
+        registry.register("sqrt".to_string(), 1, Box::new(Self::sqrt));
+
+        registry.register("sin".to_string(), 1, Box::new(Self::sin));
+
+        registry.register("cos".to_string(), 1, Box::new(Self::cos));
+
+        registry.register("exp".to_string(), 1, Box::new(Self::exp));
+
+        registry.register("ln".to_string(), 1, Box::new(Self::ln));
 
         // String functions
-        registry.register(
-            "length".to_string(),
-            1,
-            Box::new(Self::length),
-        );
-        
-        registry.register(
-            "copy".to_string(),
-            3,
-            Box::new(Self::copy_str),
-        );
-        
-        registry.register(
-            "pos".to_string(),
-            2,
-            Box::new(Self::pos),
-        );
+        registry.register("length".to_string(), 1, Box::new(Self::length));
+
+        registry.register("copy".to_string(), 3, Box::new(Self::copy_str));
+
+        registry.register("pos".to_string(), 2, Box::new(Self::pos));
 
         // Type conversion functions
-        registry.register(
-            "str".to_string(),
-            1,
-            Box::new(Self::str_fn),
-        );
-        
-        registry.register(
-            "ord".to_string(),
-            1,
-            Box::new(Self::ord_fn),
-        );
-        
-        registry.register(
-            "chr".to_string(),
-            1,
-            Box::new(Self::chr_fn),
-        );
+        registry.register("str".to_string(), 1, Box::new(Self::str_fn));
+
+        registry.register("ord".to_string(), 1, Box::new(Self::ord_fn));
+
+        registry.register("chr".to_string(), 1, Box::new(Self::chr_fn));
 
         // Array functions
-        registry.register(
-            "low".to_string(),
-            1,
-            Box::new(Self::low),
-        );
-        
-        registry.register(
-            "high".to_string(),
-            1,
-            Box::new(Self::high),
-        );
+        registry.register("low".to_string(), 1, Box::new(Self::low));
+
+        registry.register("high".to_string(), 1, Box::new(Self::high));
 
         // Internal indexing function (used by parser for arr[i] expressions)
-        registry.register(
-            "__index__".to_string(),
-            2,
-            Box::new(Self::__index__),
-        );
+        registry.register("__index__".to_string(), 2, Box::new(Self::__index__));
 
         // Random functions
-        registry.register(
-            "random".to_string(),
-            0,
-            Box::new(Self::random),
-        );
-        
-        registry.register(
-            "randomize".to_string(),
-            0,
-            Box::new(Self::randomize),
-        );
+        registry.register("random".to_string(), 0, Box::new(Self::random));
+
+        registry.register("randomize".to_string(), 0, Box::new(Self::randomize));
 
         // Reflection
         registry.register(
@@ -326,7 +242,7 @@ impl Builtins {
                     let end = (start + count).min(s.len());
                     Ok(Value::String(s[start..end].to_string()))
                 }
-            },
+            }
             _ => Err(anyhow::anyhow!("copy: string, integer, integer expected")),
         }
     }
@@ -336,7 +252,7 @@ impl Builtins {
             (Value::String(sub), Value::String(s)) => {
                 let pos = s.find(sub).map(|p| p as i64 + 1).unwrap_or(0);
                 Ok(Value::Integer(pos))
-            },
+            }
             _ => Err(anyhow::anyhow!("pos: string, string expected")),
         }
     }
@@ -378,9 +294,10 @@ impl Builtins {
 
     fn high(args: &[Value]) -> Result<Value> {
         match &args[0] {
-            Value::Array { elements, lower_bound } => {
-                Ok(Value::Integer(lower_bound + elements.len() as i64 - 1))
-            }
+            Value::Array {
+                elements,
+                lower_bound,
+            } => Ok(Value::Integer(lower_bound + elements.len() as i64 - 1)),
             Value::String(s) => Ok(Value::Integer(s.len() as i64)),
             _ => Err(anyhow::anyhow!("high: array or string expected")),
         }
@@ -388,26 +305,38 @@ impl Builtins {
 
     fn __index__(args: &[Value]) -> Result<Value> {
         match (&args[0], &args[1]) {
-            (Value::Array { elements, lower_bound }, Value::Integer(idx)) => {
+            (
+                Value::Array {
+                    elements,
+                    lower_bound,
+                },
+                Value::Integer(idx),
+            ) => {
                 let adjusted = (idx - *lower_bound) as usize;
                 if adjusted >= elements.len() {
                     return Err(anyhow::anyhow!(
                         "Array index out of bounds: index {} (bounds: {}..{})",
-                        idx, lower_bound, lower_bound + elements.len() as i64 - 1
+                        idx,
+                        lower_bound,
+                        lower_bound + elements.len() as i64 - 1
                     ));
                 }
                 Ok(elements[adjusted].clone())
-            },
+            }
             (Value::String(s), Value::Integer(idx)) => {
                 let adjusted = (idx - 1) as usize; // Pascal strings are 1-indexed
                 if adjusted >= s.len() {
                     return Err(anyhow::anyhow!(
-                        "String index out of bounds: {} (length: {})", idx, s.len()
+                        "String index out of bounds: {} (length: {})",
+                        idx,
+                        s.len()
                     ));
                 }
                 Ok(Value::Char(s.chars().nth(adjusted).unwrap_or('\0')))
-            },
-            _ => Err(anyhow::anyhow!("__index__: array/string and integer expected")),
+            }
+            _ => Err(anyhow::anyhow!(
+                "__index__: array/string and integer expected"
+            )),
         }
     }
 
@@ -418,13 +347,15 @@ impl Builtins {
             Value::Nil => {
                 let _rng = rand::thread_rng();
                 Ok(Value::Real(rand::random::<f64>()))
-            },
+            }
             // random(n) - returns random integer between 0 and n-1
             Value::Integer(n) if n > 0 => {
                 let mut rng = rand::thread_rng();
                 Ok(Value::Integer(rng.gen_range(0..n)))
-            },
-            _ => Err(anyhow::anyhow!("random: no argument or positive integer expected")),
+            }
+            _ => Err(anyhow::anyhow!(
+                "random: no argument or positive integer expected"
+            )),
         }
     }
 
@@ -623,9 +554,9 @@ mod tests {
     #[test]
     fn test_builtin_registry() {
         let mut registry = BuiltinRegistry::new();
-        
+
         registry.register("test".to_string(), 1, Box::new(|_| Ok(Value::Integer(42))));
-        
+
         assert!(registry.has_function("test"));
         assert_eq!(registry.function_names(), vec!["test".to_string()]);
     }
@@ -633,7 +564,7 @@ mod tests {
     #[test]
     fn test_builtins() {
         let registry = create_default_registry();
-        
+
         // Test abs function
         if let Some((_, _, abs_func)) = registry.get_function("abs") {
             let result = abs_func(&[Value::Integer(-5)]).unwrap();
@@ -650,8 +581,9 @@ mod tests {
         if let Some((_, _, len_func)) = registry.get_function("length") {
             let result = len_func(&[Value::Array {
                 elements: vec![Value::Integer(1), Value::Integer(2), Value::Integer(3)],
-                lower_bound: 1
-            }]).unwrap();
+                lower_bound: 1,
+            }])
+            .unwrap();
             assert_eq!(result, Value::Integer(3));
         }
     }
@@ -678,13 +610,16 @@ mod tests {
             "(1, 2)"
         );
         assert_eq!(value_to_string(&Value::Pointer(7)), "^7");
-        assert_eq!(value_to_string(&Value::Closure {
-            params: vec![],
-            body: crate::ast::Block::empty(),
-            is_function: true,
-            return_type_name: "integer".into(),
-            captured: vec![],
-        }), "<closure>");
+        assert_eq!(
+            value_to_string(&Value::Closure {
+                params: vec![],
+                body: crate::ast::Block::empty(),
+                is_function: true,
+                return_type_name: "integer".into(),
+                captured: vec![],
+            }),
+            "<closure>"
+        );
     }
 
     #[test]

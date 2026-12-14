@@ -1,9 +1,9 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use colored::Colorize;
+use pascal::ParallelConfig;
 use pascal::build_system::{BuildSystem, Manifest};
 use pascal::ppu::PpuFile;
-use pascal::ParallelConfig;
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -331,9 +331,17 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Init { name, dir, template } => BuildSystem::init_with_template(&dir, &name, &template),
+        Commands::Init {
+            name,
+            dir,
+            template,
+        } => BuildSystem::init_with_template(&dir, &name, &template),
 
-        Commands::Build { verbose, quiet, optimization } => {
+        Commands::Build {
+            verbose,
+            quiet,
+            optimization,
+        } => {
             let mut bs = open_project(verbose && !quiet)?;
             if let Some(opt) = optimization {
                 bs.manifest_mut().build.optimization = opt;
@@ -402,7 +410,12 @@ fn main() -> Result<()> {
                     Ok(())
                 }
             } else if let Some(file) = input {
-                run_file(file, verbose && !quiet, profile.then_some(profile_output), leak_check)
+                run_file(
+                    file,
+                    verbose && !quiet,
+                    profile.then_some(profile_output),
+                    leak_check,
+                )
             } else {
                 open_project(verbose && !quiet)?.run(quiet, profile.then_some(profile_output))
             }
@@ -508,11 +521,7 @@ fn compile_file(input: PathBuf, opts: CompileOptions) -> Result<()> {
         ));
         std::fs::write(&out_path, wat)?;
         if !quiet {
-            println!(
-                "{} Wrote {}",
-                "Success:".green().bold(),
-                out_path.display()
-            );
+            println!("{} Wrote {}", "Success:".green().bold(), out_path.display());
         }
         return Ok(());
     }
@@ -560,8 +569,10 @@ fn compile_file(input: PathBuf, opts: CompileOptions) -> Result<()> {
     }
 
     // Conditional compilation
-    let defines_set: std::collections::HashSet<String> =
-        defines.into_iter().map(|s| s.split('=').next().unwrap_or(&s).to_uppercase()).collect();
+    let defines_set: std::collections::HashSet<String> = defines
+        .into_iter()
+        .map(|s| s.split('=').next().unwrap_or(&s).to_uppercase())
+        .collect();
     let source = pascal::preprocess(&raw_source, &defines_set);
     if verbose && !defines_set.is_empty() {
         println!("{} Defines: {:?}", "Info:".cyan().bold(), defines_set);
@@ -724,17 +735,28 @@ fn run_file_watch(input: PathBuf, verbose: bool) -> Result<()> {
     use std::time::Duration;
 
     if !input.exists() {
-        eprintln!("{} File not found: {}", "Error:".red().bold(), input.display());
+        eprintln!(
+            "{} File not found: {}",
+            "Error:".red().bold(),
+            input.display()
+        );
         std::process::exit(1);
     }
 
     let (tx, rx) = mpsc::channel();
-    let mut watcher = RecommendedWatcher::new(tx, Config::default().with_poll_interval(Duration::from_secs(1)))?;
+    let mut watcher = RecommendedWatcher::new(
+        tx,
+        Config::default().with_poll_interval(Duration::from_secs(1)),
+    )?;
     let watch_path = input.canonicalize().unwrap_or_else(|_| input.clone());
     watcher.watch(&watch_path, RecursiveMode::NonRecursive)?;
 
     if !verbose {
-        println!("{} Watching {} (Ctrl+C to stop)", "Info:".cyan().bold(), input.display());
+        println!(
+            "{} Watching {} (Ctrl+C to stop)",
+            "Info:".cyan().bold(),
+            input.display()
+        );
     }
 
     loop {
@@ -774,7 +796,11 @@ fn run_debug(
     verbose: bool,
 ) -> Result<()> {
     if !input.exists() {
-        eprintln!("{} File not found: {}", "Error:".red().bold(), input.display());
+        eprintln!(
+            "{} File not found: {}",
+            "Error:".red().bold(),
+            input.display()
+        );
         std::process::exit(1);
     }
 
@@ -995,8 +1021,15 @@ fn doc_files(
             Ok(docs) => {
                 let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("doc");
                 let out_path = output_dir.join(format!("{}.{}", stem, ext));
-                if let Err(e) = fs::File::create(&out_path).and_then(|mut f| f.write_all(docs.as_bytes())) {
-                    eprintln!("{} Failed to write {}: {}", "Error:".red().bold(), out_path.display(), e);
+                if let Err(e) =
+                    fs::File::create(&out_path).and_then(|mut f| f.write_all(docs.as_bytes()))
+                {
+                    eprintln!(
+                        "{} Failed to write {}: {}",
+                        "Error:".red().bold(),
+                        out_path.display(),
+                        e
+                    );
                 } else {
                     println!("  Generated: {} -> {}", input.display(), out_path.display());
                     generated += 1;
@@ -1199,8 +1232,7 @@ fn run_leak_check(input: PathBuf, verbose: bool, strict: bool) -> Result<()> {
 fn run_lsp() -> Result<()> {
     #[cfg(feature = "lsp")]
     {
-        tokio::runtime::Runtime::new()?
-            .block_on(pascal::lsp_server::run_lsp_server())
+        tokio::runtime::Runtime::new()?.block_on(pascal::lsp_server::run_lsp_server())
     }
     #[cfg(not(feature = "lsp"))]
     {
@@ -1214,7 +1246,11 @@ fn run_lsp() -> Result<()> {
 
 fn run_bench(input: PathBuf, iterations: u32, verbose: bool) -> Result<()> {
     if !input.exists() {
-        eprintln!("{} File not found: {}", "Error:".red().bold(), input.display());
+        eprintln!(
+            "{} File not found: {}",
+            "Error:".red().bold(),
+            input.display()
+        );
         std::process::exit(1);
     }
     let result = pascal::bench::benchmark_file(&input, iterations, verbose)?;
@@ -1238,7 +1274,9 @@ fn run_mcp_server() -> Result<()> {
             println!("{}", serde_json::to_string(&resp).unwrap());
         } else {
             // Try as compile request
-            if let Ok(request) = serde_json::from_str::<pascal::mcp_server::CompileRequest>(&input.trim()) {
+            if let Ok(request) =
+                serde_json::from_str::<pascal::mcp_server::CompileRequest>(&input.trim())
+            {
                 let resp = server.handle_compile(request);
                 println!("{}", serde_json::to_string(&resp).unwrap());
             }

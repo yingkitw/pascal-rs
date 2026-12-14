@@ -1,7 +1,7 @@
 //! Foreign function interface for calling external (C/Rust) symbols.
 
 use crate::interpreter::Value;
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use std::collections::HashMap;
 use std::sync::Arc;
 

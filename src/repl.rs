@@ -14,7 +14,10 @@ pub fn run_repl(verbose: bool) -> anyhow::Result<()> {
     let mut statements: Vec<Statement> = Vec::new();
     let mut history: Vec<String> = Vec::new();
 
-    writeln!(stdout, "Pascal REPL (type :quit to exit, :help for commands)")?;
+    writeln!(
+        stdout,
+        "Pascal REPL (type :quit to exit, :help for commands)"
+    )?;
 
     loop {
         write!(stdout, "{PROMPT}")?;
@@ -101,9 +104,7 @@ fn parse_statement(source: &str) -> Result<Statement, String> {
         source.trim_end_matches(';')
     );
     let mut parser = crate::parser::Parser::new(&wrapped);
-    let program = parser
-        .parse_program()
-        .map_err(|e| format!("{}", e))?;
+    let program = parser.parse_program().map_err(|e| format!("{}", e))?;
     program
         .block
         .statements
@@ -122,9 +123,7 @@ fn parse_as_expression(source: &str) -> Result<Statement, String> {
         source.trim_end_matches(';')
     );
     let mut parser = crate::parser::Parser::new(&wrapped);
-    let program = parser
-        .parse_program()
-        .map_err(|e| format!("{}", e))?;
+    let program = parser.parse_program().map_err(|e| format!("{}", e))?;
     program
         .block
         .statements

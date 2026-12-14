@@ -239,9 +239,10 @@ impl TailCallOptimizer {
         let optimized_func = func.clone();
 
         if let Some(last_stmt) = func.block.statements.last()
-            && self.is_tail_call(last_stmt, &func.name) {
-                self.optimized_count += 1;
-            }
+            && self.is_tail_call(last_stmt, &func.name)
+        {
+            self.optimized_count += 1;
+        }
 
         optimized_func
     }
@@ -276,26 +277,30 @@ impl StrengthReducer {
                 // x * 2^n -> x << n
                 if operator == "*"
                     && let Expr::Literal(Literal::Integer(n)) = &right_opt
-                        && *n > 0 && (*n & (*n - 1)) == 0 {
-                            let shift = (*n as f64).log2() as i64;
-                            return Expr::BinaryOp {
-                                operator: "shl".to_string(),
-                                left: Box::new(left_opt),
-                                right: Box::new(Expr::Literal(Literal::Integer(shift))),
-                            };
-                        }
+                    && *n > 0
+                    && (*n & (*n - 1)) == 0
+                {
+                    let shift = (*n as f64).log2() as i64;
+                    return Expr::BinaryOp {
+                        operator: "shl".to_string(),
+                        left: Box::new(left_opt),
+                        right: Box::new(Expr::Literal(Literal::Integer(shift))),
+                    };
+                }
 
                 // x / 2^n -> x >> n
                 if operator == "div"
                     && let Expr::Literal(Literal::Integer(n)) = &right_opt
-                        && *n > 0 && (*n & (*n - 1)) == 0 {
-                            let shift = (*n as f64).log2() as i64;
-                            return Expr::BinaryOp {
-                                operator: "shr".to_string(),
-                                left: Box::new(left_opt),
-                                right: Box::new(Expr::Literal(Literal::Integer(shift))),
-                            };
-                        }
+                    && *n > 0
+                    && (*n & (*n - 1)) == 0
+                {
+                    let shift = (*n as f64).log2() as i64;
+                    return Expr::BinaryOp {
+                        operator: "shr".to_string(),
+                        left: Box::new(left_opt),
+                        right: Box::new(Expr::Literal(Literal::Integer(shift))),
+                    };
+                }
 
                 Expr::BinaryOp {
                     operator: operator.clone(),
@@ -333,13 +338,12 @@ impl AdvancedOptimizer {
     /// Run all optimizations on a statement
     pub fn optimize_stmt(&mut self, stmt: &Stmt) -> Stmt {
         // Apply optimizations in order
-        
+
         self.loop_opt.optimize_loop(stmt)
     }
 
     /// Run all optimizations on an expression
     pub fn optimize_expr(&mut self, expr: &Expr) -> Expr {
-        
         self.strength_reducer.optimize(expr)
     }
 

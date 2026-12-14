@@ -15,7 +15,9 @@ pub struct PreviewState {
 
 impl PreviewState {
     fn text(&mut self, name: &str, initial: &str) -> &mut String {
-        self.texts.entry(name.to_string()).or_insert_with(|| initial.to_string())
+        self.texts
+            .entry(name.to_string())
+            .or_insert_with(|| initial.to_string())
     }
 
     fn check(&mut self, name: &str, initial: bool) -> &mut bool {
@@ -37,7 +39,10 @@ pub fn show_preview(
 ) {
     egui::Window::new(format!("{} — Preview", form.name))
         .open(open)
-        .default_size(egui::vec2(form.width as f32 + 40.0, form.height as f32 + 80.0))
+        .default_size(egui::vec2(
+            form.width as f32 + 40.0,
+            form.height as f32 + 80.0,
+        ))
         .show(ctx, |ui| {
             ui.label(
                 egui::RichText::new("Design-time preview — events are logged, not executed")
@@ -47,8 +52,11 @@ pub fn show_preview(
             ui.separator();
             let size = egui::vec2(form.width.max(50) as f32, form.height.max(50) as f32);
             let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-            ui.painter()
-                .rect_filled(rect, egui::CornerRadius::ZERO, egui::Color32::from_rgb(240, 240, 240));
+            ui.painter().rect_filled(
+                rect,
+                egui::CornerRadius::ZERO,
+                egui::Color32::from_rgb(240, 240, 240),
+            );
 
             for control in &form.controls {
                 if !control.bool_prop("Visible") {
@@ -56,7 +64,10 @@ pub fn show_preview(
                 }
                 let c_rect = egui::Rect::from_min_size(
                     rect.min + egui::vec2(control.left() as f32, control.top() as f32),
-                    egui::vec2(control.width().max(8) as f32, control.height().max(8) as f32),
+                    egui::vec2(
+                        control.width().max(8) as f32,
+                        control.height().max(8) as f32,
+                    ),
                 );
                 draw_control(ui, c_rect, control, state, messages);
             }
@@ -118,7 +129,10 @@ fn draw_control(
         ControlKind::CheckBox => {
             let initial = control.bool_prop("Checked");
             let b = state.check(&control.name, initial);
-            ui.add_enabled(enabled, egui::Checkbox::new(b, control.text_prop("Caption")));
+            ui.add_enabled(
+                enabled,
+                egui::Checkbox::new(b, control.text_prop("Caption")),
+            );
         }
         ControlKind::RadioButton => {
             let initial = control.bool_prop("Checked");
@@ -174,8 +188,9 @@ fn draw_control(
         ControlKind::Panel | ControlKind::GroupBox => {
             // Containers: paint background and show caption for group boxes.
             let color = match control.prop("Color") {
-                PropValue::Color(s) => egui::Color32::from_hex(&s)
-                    .unwrap_or(egui::Color32::from_rgb(212, 208, 200)),
+                PropValue::Color(s) => {
+                    egui::Color32::from_hex(&s).unwrap_or(egui::Color32::from_rgb(212, 208, 200))
+                }
                 _ => egui::Color32::from_rgb(212, 208, 200),
             };
             ui.painter()

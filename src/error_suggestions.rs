@@ -1,11 +1,15 @@
 //! Error message suggestions using Levenshtein distance ("did you mean X?")
 
-use strsim::levenshtein;
 use std::cmp::Ordering;
+use strsim::levenshtein;
 
 /// Find the closest matching string from candidates using Levenshtein distance.
 /// Returns `Some((suggestion, distance))` if a close match exists, `None` otherwise.
-pub fn suggest_similar(typo: &str, candidates: &[impl AsRef<str>], max_distance: usize) -> Option<(String, usize)> {
+pub fn suggest_similar(
+    typo: &str,
+    candidates: &[impl AsRef<str>],
+    max_distance: usize,
+) -> Option<(String, usize)> {
     let typo_lower = typo.to_lowercase();
     let mut best: Option<(String, usize)> = None;
 
@@ -79,7 +83,10 @@ mod tests {
     #[test]
     fn test_suggest_identifier() {
         let names = ["foo", "bar", "foobar", "baz"];
-        let s = suggest_identifier("foobr", &names.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        let s = suggest_identifier(
+            "foobr",
+            &names.iter().map(|x| x.to_string()).collect::<Vec<_>>(),
+        );
         assert_eq!(s.as_deref(), Some("foobar"));
     }
 }

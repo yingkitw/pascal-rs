@@ -1,9 +1,10 @@
 //! Expression parsing for the Pascal parser
 
-use crate::ast::{Expr, Literal};use crate::parser::{ParseResult, Parser};
+use crate::ParseError;
+use crate::ast::{Expr, Literal};
+use crate::parser::{ParseResult, Parser};
 use crate::tokens::Token;
 use crate::utils::ast_helpers::*;
-use crate::ParseError;
 
 impl<'a> Parser<'a> {
     /// Parse expression
@@ -46,7 +47,7 @@ impl<'a> Parser<'a> {
                     _ => {
                         return Err(ParseError::UnexpectedToken(
                             "expected type name after is/as".to_string(),
-                        ))
+                        ));
                     }
                 };
                 let expr = left.ok_or(ParseError::UnexpectedToken(
@@ -214,7 +215,9 @@ impl<'a> Parser<'a> {
                     } else if self.check(Token::Caret) {
                         // Pointer dereference: p^
                         self.advance();
-                        result = Expr::Dereference { expression: Box::new(result) };
+                        result = Expr::Dereference {
+                            expression: Box::new(result),
+                        };
                     } else {
                         break;
                     }
@@ -229,9 +232,7 @@ impl<'a> Parser<'a> {
             | Some(Token::CharLiteral(_))
             | Some(Token::Nil)
             | Some(Token::True)
-            | Some(Token::False) => {
-                self.parse_literal()?.map(Expr::Literal)
-            }
+            | Some(Token::False) => self.parse_literal()?.map(Expr::Literal),
             Some(Token::LeftParen) => {
                 self.advance();
                 let expr = self.parse_expression()?;
@@ -344,9 +345,9 @@ impl<'a> Parser<'a> {
                         }
                     }
                     self.consume_or_skip(Token::Colon, &[Token::Semicolon, Token::RightParen]);
-                    let ptype = self.parse_type().unwrap_or(crate::ast::Type::Simple(
-                        crate::ast::SimpleType::Integer,
-                    ));
+                    let ptype = self
+                        .parse_type()
+                        .unwrap_or(crate::ast::Type::Simple(crate::ast::SimpleType::Integer));
                     for n in names {
                         params.push(crate::ast::Parameter {
                             name: n,

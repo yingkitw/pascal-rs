@@ -947,9 +947,7 @@ impl UnitCodeGenerator {
             Expr::Variable(name) => self
                 .symbol_table
                 .lookup(name)
-                .map(|info| {
-                    matches!(info.typ, Type::Simple(SimpleType::String) | Type::String)
-                })
+                .map(|info| matches!(info.typ, Type::Simple(SimpleType::String) | Type::String))
                 .unwrap_or(false),
             _ => false,
         }

@@ -18,8 +18,13 @@ pub use functions::*;
 mod builtins;
 pub use builtins::*;
 
-use crate::ast::{Block, Expr, ForDirection, Literal, MethodDecl, MethodSpecifier, Program, PropertyDecl, Stmt, ClassDecl, Type, SimpleType};
-use crate::advanced_types::{GenericTypeDefinition, OperatorRegistry, OperatorOverload, OverloadableOperator};
+use crate::advanced_types::{
+    GenericTypeDefinition, OperatorOverload, OperatorRegistry, OverloadableOperator,
+};
+use crate::ast::{
+    Block, ClassDecl, Expr, ForDirection, Literal, MethodDecl, MethodSpecifier, Program,
+    PropertyDecl, SimpleType, Stmt, Type,
+};
 use anyhow::Result;
 use std::collections::HashMap;
 
@@ -97,15 +102,17 @@ impl Interpreter {
                     // `ClassName.Constructor` used as a value (no argument list).
                     if let Some(class) = self.find_class(recv) {
                         let class_name = class.name.clone();
-                        let (decl_class, method) = self.find_method_ctx(&class_name, member).ok_or_else(|| {
-                            anyhow::anyhow!("Class '{}' has no member '{}'", class_name, member)
-                        })?;
+                        let (decl_class, method) =
+                            self.find_method_ctx(&class_name, member).ok_or_else(|| {
+                                anyhow::anyhow!("Class '{}' has no member '{}'", class_name, member)
+                            })?;
                         if method.is_constructor {
                             return self.instantiate_class(&class_name, &method, &[], &decl_class);
                         }
                         return Err(anyhow::anyhow!(
                             "Class method '{}' on '{}' requires an instance",
-                            member, recv
+                            member,
+                            recv
                         ));
                     }
                     return Err(e);
@@ -113,7 +120,9 @@ impl Interpreter {
             };
             // `obj.Member` with no argument list: dispatch properties and
             // parameterless methods when `member` is not a field.
-            if let Value::Object { class_name, fields, .. } = &recv_val
+            if let Value::Object {
+                class_name, fields, ..
+            } = &recv_val
                 && !fields.contains_key(&member.to_lowercase())
             {
                 let class_name = class_name.clone();
@@ -171,9 +180,10 @@ impl Interpreter {
         let mut current = value.clone();
         for part in path.split('.') {
             current = match &current {
-                Value::Record { fields, .. } | Value::Object { fields, .. } => {
-                    fields.get(&part.to_lowercase()).cloned().unwrap_or(Value::Nil)
-                }
+                Value::Record { fields, .. } | Value::Object { fields, .. } => fields
+                    .get(&part.to_lowercase())
+                    .cloned()
+                    .unwrap_or(Value::Nil),
                 _ => Value::Nil,
             };
         }
@@ -200,7 +210,10 @@ impl Interpreter {
                 }
                 return Err(anyhow::anyhow!("'self' used outside a method body"));
             }
-            let mut base_val = self.runtime.get_variable_value(base).ok_or_else(|| anyhow::anyhow!("Undefined variable: {}", base))?;
+            let mut base_val = self
+                .runtime
+                .get_variable_value(base)
+                .ok_or_else(|| anyhow::anyhow!("Undefined variable: {}", base))?;
             Self::write_field_path(&mut base_val, rest, value);
             self.runtime.set_variable(base.to_string(), base_val);
             return Ok(());
@@ -303,7 +316,7 @@ impl Interpreter {
 
     /// Create a default value for a given type
     fn default_value_for_type(&self, typ: &crate::ast::Type) -> Result<Value> {
-        use crate::ast::{Type, SimpleType};
+        use crate::ast::{SimpleType, Type};
         Ok(match typ {
             Type::Simple(SimpleType::Integer) => Value::Integer(0),
             Type::Simple(SimpleType::Real) => Value::Real(0.0),
@@ -316,7 +329,11 @@ impl Interpreter {
             Type::Char => Value::Char('\0'),
             Type::String => Value::String("".to_string()),
             Type::WideString => Value::String("".to_string()),
-            Type::Array { element_type, range, .. } => {
+            Type::Array {
+                element_type,
+                range,
+                ..
+            } => {
                 let elem_default = self.default_value_for_type(element_type)?;
                 if let Some((start, end)) = range {
                     let size = (end - start + 1).max(0) as usize;
@@ -336,16 +353,21 @@ impl Interpreter {
                 for (name, field_type) in fields {
                     field_values.insert(name.clone(), self.default_value_for_type(field_type)?);
                 }
-                Value::Record { fields: field_values, variant_tag: None, type_name: None }
+                Value::Record {
+                    fields: field_values,
+                    variant_tag: None,
+                    type_name: None,
+                }
             }
             Type::Alias { name, target_type } => {
                 // Stamp the declared type name onto records so operator overloads
                 // and reflection can dispatch on the named type.
                 let mut value = self.default_value_for_type(target_type)?;
                 if let Value::Record { type_name, .. } = &mut value
-                    && type_name.is_none() {
-                        *type_name = Some(name.clone());
-                    }
+                    && type_name.is_none()
+                {
+                    *type_name = Some(name.clone());
+                }
                 value
             }
             Type::Enum { values } => {
@@ -428,9 +450,11 @@ impl Interpreter {
         for class_decl in &block.classes {
             for iface_name in &class_decl.interfaces {
                 if self.interface_registry.get(iface_name).is_some()
-                    && !self
-                        .interface_registry
-                        .class_implements(class_decl, iface_name, &self.classes)
+                    && !self.interface_registry.class_implements(
+                        class_decl,
+                        iface_name,
+                        &self.classes,
+                    )
                 {
                     return Err(anyhow::anyhow!(
                         "Class '{}' does not implement interface '{}'",
@@ -446,7 +470,10 @@ impl Interpreter {
     /// Register a single class (validates interfaces when registry knows them)
     pub fn register_class(&mut self, class_decl: &ClassDecl) -> Result<()> {
         if self.classes.contains_key(&class_decl.name) {
-            return Err(anyhow::anyhow!("Class '{}' already defined", class_decl.name));
+            return Err(anyhow::anyhow!(
+                "Class '{}' already defined",
+                class_decl.name
+            ));
         }
 
         if self.runtime.is_verbose() {
@@ -491,7 +518,10 @@ impl Interpreter {
             Value::Boolean(_) => Type::Boolean,
             Value::Char(_) => Type::Char,
             Value::String(_) => Type::String,
-            Value::Record { type_name: Some(name), .. } => Type::Alias {
+            Value::Record {
+                type_name: Some(name),
+                ..
+            } => Type::Alias {
                 name: name.clone(),
                 target_type: Box::new(Type::Simple(SimpleType::Integer)),
             },
@@ -559,43 +589,57 @@ impl Interpreter {
                 match target {
                     Expr::Variable(name) => {
                         self.assign_variable(name, val)?;
-                    },
+                    }
                     Expr::FunctionCall { name, arguments } if name == "__index__" => {
                         if let Some((root_name, index_exprs)) = Self::collect_index_chain(target) {
                             // Indexed property write: `obj.Prop[i] := v`.
                             if root_name.contains('.')
-                                && self.try_indexed_property_write(root_name, &index_exprs, val.clone())?
+                                && self.try_indexed_property_write(
+                                    root_name,
+                                    &index_exprs,
+                                    val.clone(),
+                                )?
                             {
                                 return Ok(());
                             }
-                            let indices: Vec<i64> = index_exprs.iter()
+                            let indices: Vec<i64> = index_exprs
+                                .iter()
                                 .map(|e| self.eval_expr(e)?.as_integer())
                                 .collect::<Result<_>>()?;
                             // Object/record field element write:
                             // `obj.Field[i] := v` or `Field[i] := v` in a method.
-                            if self.try_object_field_index_write(root_name, &indices, val.clone())? {
+                            if self.try_object_field_index_write(
+                                root_name,
+                                &indices,
+                                val.clone(),
+                            )? {
                                 return Ok(());
                             }
                             self.runtime.set_nested_element(root_name, &indices, val)?;
                         } else {
                             return Err(anyhow::anyhow!("Unsupported assignment target"));
                         }
-                    },
+                    }
                     Expr::Dereference { expression } => {
                         let ptr = self.eval_expr(expression)?;
                         match ptr {
                             Value::Pointer(id) => {
                                 self.heap.insert(id, val);
-                            },
-                            Value::Nil => return Err(anyhow::anyhow!("dereference of nil pointer")),
+                            }
+                            Value::Nil => {
+                                return Err(anyhow::anyhow!("dereference of nil pointer"));
+                            }
                             other => return Err(anyhow::anyhow!("cannot dereference {:?}", other)),
                         }
-                    },
+                    }
                     _ => {
-                        return Err(anyhow::anyhow!("Unsupported assignment target: {:?}", target));
+                        return Err(anyhow::anyhow!(
+                            "Unsupported assignment target: {:?}",
+                            target
+                        ));
                     }
                 }
-            },
+            }
             Stmt::ProcedureCall { name, arguments } => {
                 let name_lower = name.to_lowercase();
                 if name_lower == "exit" {
@@ -616,8 +660,10 @@ impl Interpreter {
                         } else {
                             1
                         };
-                        let current = self.runtime.get_variable_value(&var_name)
-                            .ok_or_else(|| anyhow::anyhow!("inc: variable {} not found", var_name))?;
+                        let current =
+                            self.runtime.get_variable_value(&var_name).ok_or_else(|| {
+                                anyhow::anyhow!("inc: variable {} not found", var_name)
+                            })?;
                         let new_val = match current {
                             Value::Integer(i) => Value::Integer(i + delta),
                             _ => return Err(anyhow::anyhow!("inc requires integer variable")),
@@ -635,8 +681,10 @@ impl Interpreter {
                         } else {
                             1
                         };
-                        let current = self.runtime.get_variable_value(&var_name)
-                            .ok_or_else(|| anyhow::anyhow!("dec: variable {} not found", var_name))?;
+                        let current =
+                            self.runtime.get_variable_value(&var_name).ok_or_else(|| {
+                                anyhow::anyhow!("dec: variable {} not found", var_name)
+                            })?;
                         let new_val = match current {
                             Value::Integer(i) => Value::Integer(i - delta),
                             _ => return Err(anyhow::anyhow!("dec requires integer variable")),
@@ -648,14 +696,16 @@ impl Interpreter {
                     match arguments.first() {
                         Some(Expr::Variable(var_name)) => {
                             let id = self.heap_alloc(Value::Nil);
-                            self.runtime.set_variable(var_name.clone(), Value::Pointer(id));
+                            self.runtime
+                                .set_variable(var_name.clone(), Value::Pointer(id));
                         }
                         _ => return Err(anyhow::anyhow!("new requires a pointer variable")),
                     }
                 } else if name_lower == "dispose" {
                     // Dispose(p): release the heap slot and set p to nil.
                     if let Some(Expr::Variable(var_name)) = arguments.first() {
-                        if let Some(Value::Pointer(id)) = self.runtime.get_variable_value(var_name) {
+                        if let Some(Value::Pointer(id)) = self.runtime.get_variable_value(var_name)
+                        {
                             self.heap.remove(&id);
                         }
                         self.runtime.set_variable(var_name.clone(), Value::Nil);
@@ -678,13 +728,20 @@ impl Interpreter {
                                     Value::String(s.chars().take(new_len as usize).collect()),
                                 );
                             }
-                            Some(Value::Array { elements, lower_bound, .. }) => {
+                            Some(Value::Array {
+                                elements,
+                                lower_bound,
+                                ..
+                            }) => {
                                 let new_size = new_len as usize;
                                 let mut new_elements = elements.clone();
                                 new_elements.resize(new_size, Value::Nil);
                                 self.runtime.set_variable(
                                     var_name.clone(),
-                                    Value::Array { elements: new_elements, lower_bound },
+                                    Value::Array {
+                                        elements: new_elements,
+                                        lower_bound,
+                                    },
                                 );
                             }
                             _ => {
@@ -698,21 +755,26 @@ impl Interpreter {
                         return Err(anyhow::anyhow!("setlength requires a variable"));
                     }
                 } else {
-                    let args: Vec<Value> = arguments.iter()
+                    let args: Vec<Value> = arguments
+                        .iter()
                         .map(|arg| self.eval_expr(arg))
                         .collect::<Result<_>>()?;
 
                     self.call_procedure(name, &args)?;
                 }
-            },
+            }
             Stmt::Block(block) => {
                 self.scope_manager.enter_scope();
                 for stmt in &block.statements {
                     self.execute_stmt(stmt)?;
                 }
                 self.scope_manager.exit_scope();
-            },
-            Stmt::If { condition, then_branch, else_branch } => {
+            }
+            Stmt::If {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
                 let cond_val = self.eval_expr(condition)?;
                 if self.is_truthy(&cond_val) {
                     for stmt in then_branch {
@@ -723,55 +785,66 @@ impl Interpreter {
                         self.execute_stmt(stmt)?;
                     }
                 }
-            },
-            Stmt::While { condition, body } => {
-                loop {
-                    let cond = self.eval_expr(condition)?;
-                    if !self.is_truthy(&cond) {
-                        break;
-                    }
-                    for stmt in body.iter() {
-                        self.execute_stmt(stmt)?;
-                    }
+            }
+            Stmt::While { condition, body } => loop {
+                let cond = self.eval_expr(condition)?;
+                if !self.is_truthy(&cond) {
+                    break;
+                }
+                for stmt in body.iter() {
+                    self.execute_stmt(stmt)?;
                 }
             },
-            Stmt::For { var_name, start, end, direction, body } => {
+            Stmt::For {
+                var_name,
+                start,
+                end,
+                direction,
+                body,
+            } => {
                 let start_val = self.eval_expr(start)?;
                 let end_val = self.eval_expr(end)?;
-                
+
                 let (start_num, end_num) = match (start_val, end_val) {
                     (Value::Integer(s), Value::Integer(e)) => (s, e),
                     _ => return Err(anyhow::anyhow!("For loop bounds must be integers")),
                 };
-                
+
                 if matches!(direction, ForDirection::To) {
                     for i in start_num..=end_num {
-                        self.runtime.set_variable(var_name.clone(), Value::Integer(i));
+                        self.runtime
+                            .set_variable(var_name.clone(), Value::Integer(i));
                         for stmt in body.clone() {
                             self.execute_stmt(&stmt)?;
                         }
                     }
                 } else {
                     for i in (end_num..=start_num).rev() {
-                        self.runtime.set_variable(var_name.clone(), Value::Integer(i));
+                        self.runtime
+                            .set_variable(var_name.clone(), Value::Integer(i));
                         for stmt in body {
                             self.execute_stmt(stmt)?;
                         }
                     }
                 }
-            },
-            Stmt::Repeat { body, until_condition } => {
-                loop {
-                    for stmt in body {
-                        self.execute_stmt(stmt)?;
-                    }
-                    let until_result = self.eval_expr(until_condition)?;
-                    if self.is_truthy(&until_result) {
-                        break;
-                    }
+            }
+            Stmt::Repeat {
+                body,
+                until_condition,
+            } => loop {
+                for stmt in body {
+                    self.execute_stmt(stmt)?;
+                }
+                let until_result = self.eval_expr(until_condition)?;
+                if self.is_truthy(&until_result) {
+                    break;
                 }
             },
-            Stmt::Case { expression, branches, else_branch } => {
+            Stmt::Case {
+                expression,
+                branches,
+                else_branch,
+            } => {
                 let expr_val = self.eval_expr(expression)?;
                 let mut matched = false;
                 for branch in branches {
@@ -789,14 +862,17 @@ impl Interpreter {
                         break;
                     }
                 }
-                if !matched
-                    && let Some(else_stmts) = else_branch {
-                        for stmt in else_stmts {
-                            self.execute_stmt(stmt)?;
-                        }
+                if !matched && let Some(else_stmts) = else_branch {
+                    for stmt in else_stmts {
+                        self.execute_stmt(stmt)?;
                     }
-            },
-            Stmt::Try { try_block, except_clauses, finally_block } => {
+                }
+            }
+            Stmt::Try {
+                try_block,
+                except_clauses,
+                finally_block,
+            } => {
                 let result = (|| {
                     for stmt in try_block {
                         self.execute_stmt(stmt)?;
@@ -806,8 +882,11 @@ impl Interpreter {
                 if let Err(e) = result {
                     let mut handled = false;
                     for clause in except_clauses {
-                        if clause.exception_type.is_none() || 
-                           e.to_string().to_lowercase().contains(&clause.exception_type.as_ref().unwrap().to_lowercase()) {
+                        if clause.exception_type.is_none()
+                            || e.to_string()
+                                .to_lowercase()
+                                .contains(&clause.exception_type.as_ref().unwrap().to_lowercase())
+                        {
                             for stmt in &clause.body {
                                 self.execute_stmt(stmt)?;
                             }
@@ -824,16 +903,22 @@ impl Interpreter {
                         self.execute_stmt(stmt)?;
                     }
                 }
-            },
-            Stmt::Raise { exception, message: _ } => {
+            }
+            Stmt::Raise {
+                exception,
+                message: _,
+            } => {
                 let exc_str = if let Some(exc) = exception {
                     format!("{:?}", self.eval_expr(exc)?)
                 } else {
                     "Re-raise".to_string()
                 };
                 return Err(anyhow::anyhow!("Exception: {}", exc_str));
-            },
-            Stmt::With { variable, statements } => {
+            }
+            Stmt::With {
+                variable,
+                statements,
+            } => {
                 let var_val = self.eval_expr(variable)?;
                 if let Value::Record { fields, .. } | Value::Object { fields, .. } = var_val {
                     self.scope_manager.enter_scope();
@@ -845,13 +930,13 @@ impl Interpreter {
                     }
                     self.scope_manager.exit_scope();
                 }
-            },
-            Stmt::Empty => {},
+            }
+            Stmt::Empty => {}
             Stmt::Goto { .. } | Stmt::Label { .. } => {
                 return Err(anyhow::anyhow!("Goto/Label not yet supported"));
-            },
+            }
         }
-        
+
         Ok(())
     }
 
@@ -860,7 +945,11 @@ impl Interpreter {
         match expr {
             Expr::Literal(literal) => self.eval_literal(literal),
             Expr::Variable(name) => self.eval_variable(name),
-            Expr::BinaryOp { left, operator, right } => {
+            Expr::BinaryOp {
+                left,
+                operator,
+                right,
+            } => {
                 match operator.as_str() {
                     "and" => {
                         let left_val = self.eval_expr(left)?;
@@ -870,7 +959,7 @@ impl Interpreter {
                             let right_val = self.eval_expr(right)?;
                             Ok(Value::Boolean(self.is_truthy(&right_val)))
                         }
-                    },
+                    }
                     "or" => {
                         let left_val = self.eval_expr(left)?;
                         if self.is_truthy(&left_val) {
@@ -879,17 +968,21 @@ impl Interpreter {
                             let right_val = self.eval_expr(right)?;
                             Ok(Value::Boolean(self.is_truthy(&right_val)))
                         }
-                    },
+                    }
                     "xor" => {
                         let left_val = self.eval_expr(left)?;
                         let right_val = self.eval_expr(right)?;
-                        Ok(Value::Boolean(self.is_truthy(&left_val) ^ self.is_truthy(&right_val)))
-                    },
+                        Ok(Value::Boolean(
+                            self.is_truthy(&left_val) ^ self.is_truthy(&right_val),
+                        ))
+                    }
                     _ => {
                         let left_val = self.eval_expr(left)?;
                         let right_val = self.eval_expr(right)?;
                         // Operator overloading for record/object types.
-                        if let Some(impl_name) = self.try_operator_overload(operator, &left_val, &right_val) {
+                        if let Some(impl_name) =
+                            self.try_operator_overload(operator, &left_val, &right_val)
+                        {
                             return self.call_function(&impl_name, &[left_val, right_val]);
                         }
                         match operator.as_str() {
@@ -903,38 +996,36 @@ impl Interpreter {
                             "shr" => self.shr_values(&left_val, &right_val),
                             "=" => Ok(Value::Boolean(self.values_equal(&left_val, &right_val))),
                             "<>" => Ok(Value::Boolean(!self.values_equal(&left_val, &right_val))),
-                            "<" | "<=" | ">" | ">=" => self.compare_values(&left_val, &right_val, operator),
-                            "in" => {
-                                match (&left_val, &right_val) {
-                                    (Value::Integer(n), Value::Set { elements }) => {
-                                        Ok(Value::Boolean(elements.contains(n)))
-                                    }
-                                    (Value::Enum { ordinal, .. }, Value::Set { elements }) => {
-                                        Ok(Value::Boolean(elements.contains(ordinal)))
-                                    }
-                                    _ => Err(anyhow::anyhow!("in requires ordinal value and set")),
-                                }
+                            "<" | "<=" | ">" | ">=" => {
+                                self.compare_values(&left_val, &right_val, operator)
                             }
+                            "in" => match (&left_val, &right_val) {
+                                (Value::Integer(n), Value::Set { elements }) => {
+                                    Ok(Value::Boolean(elements.contains(n)))
+                                }
+                                (Value::Enum { ordinal, .. }, Value::Set { elements }) => {
+                                    Ok(Value::Boolean(elements.contains(ordinal)))
+                                }
+                                _ => Err(anyhow::anyhow!("in requires ordinal value and set")),
+                            },
                             _ => Err(anyhow::anyhow!("Unsupported operator: {}", operator)),
                         }
                     }
                 }
-            },
+            }
             Expr::UnaryOp { operator, operand } => {
                 let right_val = self.eval_expr(operand)?;
                 match operator.as_str() {
-                    "-" => {
-                        match right_val {
-                            Value::Integer(i) => Ok(Value::Integer(-i)),
-                            Value::Real(f) => Ok(Value::Real(-f)),
-                            _ => Err(anyhow::anyhow!("Unary minus requires numeric operand")),
-                        }
+                    "-" => match right_val {
+                        Value::Integer(i) => Ok(Value::Integer(-i)),
+                        Value::Real(f) => Ok(Value::Real(-f)),
+                        _ => Err(anyhow::anyhow!("Unary minus requires numeric operand")),
                     },
                     "+" => Ok(right_val), // Unary plus
                     "not" => Ok(Value::Boolean(!self.is_truthy(&right_val))),
                     _ => Err(anyhow::anyhow!("Unsupported unary operator: {}", operator)),
                 }
-            },
+            }
             Expr::Set { elements } => {
                 let mut set = std::collections::HashSet::new();
                 for e in elements {
@@ -942,7 +1033,7 @@ impl Interpreter {
                     set.insert(val.as_integer()?);
                 }
                 Ok(Value::Set { elements: set })
-            },
+            }
             Expr::FunctionCall { name, arguments } => {
                 // Indexed property read: `obj.Prop[i]` arrives as nested
                 // `__index__` calls over `Variable("obj.Prop")`; the
@@ -951,59 +1042,79 @@ impl Interpreter {
                 if name == "__index__" {
                     let mut index_exprs = Vec::new();
                     if let Some(root) = Self::flatten_index_root(expr, &mut index_exprs)
-                        && let Some(result) =
-                            self.try_indexed_property_read(root, &index_exprs)?
+                        && let Some(result) = self.try_indexed_property_read(root, &index_exprs)?
                     {
                         return Ok(result);
                     }
                 }
                 // Inline pointer dereference-then-call is handled by __index__/dot logic elsewhere;
                 // closures stored in a variable are callable directly.
-                let args: Vec<Value> = arguments.iter()
+                let args: Vec<Value> = arguments
+                    .iter()
                     .map(|arg| self.eval_expr(arg))
                     .collect::<Result<_>>()?;
-                
+
                 self.call_function(name, &args)
-            },
+            }
             Expr::AddressOf { expression } => {
                 let val = self.eval_expr(expression)?;
                 let id = self.heap_alloc(val);
                 Ok(Value::Pointer(id))
-            },
+            }
             Expr::Dereference { expression } => {
                 let ptr = self.eval_expr(expression)?;
                 match ptr {
-                    Value::Pointer(id) => self.heap.get(&id).cloned().ok_or_else(|| anyhow::anyhow!("dangling pointer")),
+                    Value::Pointer(id) => self
+                        .heap
+                        .get(&id)
+                        .cloned()
+                        .ok_or_else(|| anyhow::anyhow!("dangling pointer")),
                     Value::Nil => Err(anyhow::anyhow!("dereference of nil pointer")),
-                    other => Err(anyhow::anyhow!("cannot dereference non-pointer value {:?}", other)),
+                    other => Err(anyhow::anyhow!(
+                        "cannot dereference non-pointer value {:?}",
+                        other
+                    )),
                 }
-            },
-            Expr::TypeCast { target_type, expression } => self.eval_type_cast(target_type, expression),
+            }
+            Expr::TypeCast {
+                target_type,
+                expression,
+            } => self.eval_type_cast(target_type, expression),
             Expr::SizeOf { type_or_expression } => {
                 // Best-effort: size in bytes of the evaluated value's kind.
                 let val = self.eval_expr(type_or_expression)?;
                 Ok(Value::Integer(Self::value_size(&val)))
-            },
-            Expr::Is { expression, type_name } => {
+            }
+            Expr::Is {
+                expression,
+                type_name,
+            } => {
                 let val = self.eval_expr(expression)?;
                 let matches = match &val {
                     Value::Object { class_name, .. } => self.class_is_a(class_name, type_name),
                     _ => false,
                 };
                 Ok(Value::Boolean(matches))
-            },
-            Expr::As { expression, type_name } => {
+            }
+            Expr::As {
+                expression,
+                type_name,
+            } => {
                 let val = self.eval_expr(expression)?;
-                if matches!(&val, Value::Object { class_name, .. } if self.class_is_a(class_name, type_name)) {
+                if matches!(&val, Value::Object { class_name, .. } if self.class_is_a(class_name, type_name))
+                {
                     Ok(val)
                 } else {
                     Err(anyhow::anyhow!("Invalid type cast to {}", type_name))
                 }
-            },
-            Expr::Inherited { member } => {
-                self.call_inherited(member.as_deref(), &[])
-            },
-            Expr::Lambda { params, body, return_type, .. } => {
+            }
+            Expr::Inherited { member } => self.call_inherited(member.as_deref(), &[]),
+            Expr::Lambda {
+                params,
+                body,
+                return_type,
+                ..
+            } => {
                 // Capture the currently-visible variable environment.
                 let captured = self.runtime.all_scope_variables();
                 Ok(Value::Closure {
@@ -1011,16 +1122,26 @@ impl Interpreter {
                     body: (**body).clone(),
                     is_function: return_type.is_some(),
                     return_type_name: match return_type {
-                        Some(Type::Integer) | Some(Type::Simple(SimpleType::Integer)) => "integer".to_string(),
-                        Some(Type::Real) | Some(Type::Simple(SimpleType::Real)) => "real".to_string(),
-                        Some(Type::Boolean) | Some(Type::Simple(SimpleType::Boolean)) => "boolean".to_string(),
-                        Some(Type::Char) | Some(Type::Simple(SimpleType::Char)) => "char".to_string(),
-                        Some(Type::String) | Some(Type::Simple(SimpleType::String)) => "string".to_string(),
+                        Some(Type::Integer) | Some(Type::Simple(SimpleType::Integer)) => {
+                            "integer".to_string()
+                        }
+                        Some(Type::Real) | Some(Type::Simple(SimpleType::Real)) => {
+                            "real".to_string()
+                        }
+                        Some(Type::Boolean) | Some(Type::Simple(SimpleType::Boolean)) => {
+                            "boolean".to_string()
+                        }
+                        Some(Type::Char) | Some(Type::Simple(SimpleType::Char)) => {
+                            "char".to_string()
+                        }
+                        Some(Type::String) | Some(Type::Simple(SimpleType::String)) => {
+                            "string".to_string()
+                        }
                         _ => String::new(),
                     },
                     captured,
                 })
-            },
+            }
         }
     }
 
@@ -1138,9 +1259,7 @@ impl Interpreter {
     pub fn call_function(&mut self, name: &str, args: &[Value]) -> Result<Value> {
         // `inherited [Member][(args)]` dispatch.
         if name == "inherited" || name.starts_with("inherited.") {
-            let member = name
-                .strip_prefix("inherited.")
-                .filter(|s| !s.is_empty());
+            let member = name.strip_prefix("inherited.").filter(|s| !s.is_empty());
             return self.call_inherited(member, args);
         }
 
@@ -1162,7 +1281,7 @@ impl Interpreter {
         if self.ffi.has(name) {
             return self.ffi.call(name, args);
         }
-        
+
         // Check user-defined functions
         if let Some(user_func) = self.functions.get_function(name) {
             // Validate argument count
@@ -1174,17 +1293,17 @@ impl Interpreter {
                     args.len()
                 ));
             }
-            
+
             // Create new scope and push parameters
             self.scope_manager.enter_scope();
             self.runtime.enter_scope();
             for (param, arg) in user_func.params().iter().zip(args.iter()) {
                 self.runtime.set_variable(param.0.clone(), arg.clone());
             }
-            
+
             let is_function = user_func.is_function();
             let func_name_lower = name.to_lowercase();
-            
+
             // For functions, declare a result variable with the function's name
             if is_function {
                 let default = match user_func.return_type_name() {
@@ -1197,21 +1316,23 @@ impl Interpreter {
                 };
                 self.runtime.set_variable(func_name_lower.clone(), default);
             }
-            
+
             // Execute function body
             let body_statements = user_func.body().statements.clone();
             let body_result = self.execute_block_stmts(&body_statements);
-            
+
             // Read return value before exiting scope
             let return_value = if is_function {
-                self.runtime.get_variable_value(&func_name_lower).unwrap_or(Value::Nil)
+                self.runtime
+                    .get_variable_value(&func_name_lower)
+                    .unwrap_or(Value::Nil)
             } else {
                 Value::Nil
             };
-            
+
             self.runtime.exit_scope();
             self.scope_manager.exit_scope();
-            
+
             match body_result {
                 Ok(()) => {
                     if is_function {
@@ -1219,7 +1340,7 @@ impl Interpreter {
                     } else {
                         Ok(Value::Nil)
                     }
-                },
+                }
                 Err(e) => {
                     if let Some(early) = e.downcast_ref::<EarlyReturn>() {
                         if let Some(val) = &early.value {
@@ -1258,9 +1379,10 @@ impl Interpreter {
                     unreachable!()
                 };
                 let class_name = class_name.clone();
-                let (decl_class, method) = self.find_method_ctx(&class_name, member).ok_or_else(|| {
-                    anyhow::anyhow!("Class '{}' has no method '{}'", class_name, member)
-                })?;
+                let (decl_class, method) =
+                    self.find_method_ctx(&class_name, member).ok_or_else(|| {
+                        anyhow::anyhow!("Class '{}' has no method '{}'", class_name, member)
+                    })?;
                 let (result, _) =
                     self.invoke_method(recv_val, &method, args, Some(recv), &decl_class)?;
                 Ok(result)
@@ -1270,15 +1392,17 @@ impl Interpreter {
                 // `ClassName.Member(...)`: only constructors are callable this way.
                 if let Some(class) = self.find_class(recv) {
                     let class_name = class.name.clone();
-                    let (decl_class, method) = self.find_method_ctx(&class_name, member).ok_or_else(|| {
-                        anyhow::anyhow!("Class '{}' has no method '{}'", class_name, member)
-                    })?;
+                    let (decl_class, method) =
+                        self.find_method_ctx(&class_name, member).ok_or_else(|| {
+                            anyhow::anyhow!("Class '{}' has no method '{}'", class_name, member)
+                        })?;
                     if method.is_constructor {
                         return self.instantiate_class(&class_name, &method, args, &decl_class);
                     }
                     return Err(anyhow::anyhow!(
                         "Class method '{}' on '{}' requires an instance",
-                        member, recv
+                        member,
+                        recv
                     ));
                 }
                 Err(e)
@@ -1316,7 +1440,11 @@ impl Interpreter {
 
     /// Find a property by name, walking the inheritance chain like `find_method_ctx`.
     /// Returns `(declaring_class_name, property)`.
-    fn find_property_ctx(&self, class_name: &str, prop_name: &str) -> Option<(String, PropertyDecl)> {
+    fn find_property_ctx(
+        &self,
+        class_name: &str,
+        prop_name: &str,
+    ) -> Option<(String, PropertyDecl)> {
         let mut current = class_name.to_string();
         let mut seen = std::collections::HashSet::new();
         while seen.insert(current.to_lowercase()) {
@@ -1497,9 +1625,14 @@ impl Interpreter {
                     }
                     return Ok(Self::read_field_path(recv_val, name));
                 }
-                let (decl_class, method) = self.find_method_ctx(class_name, name).ok_or_else(|| {
-                    anyhow::anyhow!("property '{}' read accessor '{}' not found", prop.name, name)
-                })?;
+                let (decl_class, method) =
+                    self.find_method_ctx(class_name, name).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "property '{}' read accessor '{}' not found",
+                            prop.name,
+                            name
+                        )
+                    })?;
                 let (result, _) = self.invoke_method(
                     recv_val.clone(),
                     &method,
@@ -1509,7 +1642,10 @@ impl Interpreter {
                 )?;
                 Ok(result)
             }
-            None => Err(anyhow::anyhow!("property '{}' has no read accessor", prop.name)),
+            None => Err(anyhow::anyhow!(
+                "property '{}' has no read accessor",
+                prop.name
+            )),
         }
     }
 
@@ -1550,24 +1686,27 @@ impl Interpreter {
                     }
                     return Ok(());
                 }
-                let (decl_class, method) = self.find_method_ctx(class_name, name).ok_or_else(|| {
-                    anyhow::anyhow!("property '{}' write accessor '{}' not found", prop.name, name)
-                })?;
+                let (decl_class, method) =
+                    self.find_method_ctx(class_name, name).ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "property '{}' write accessor '{}' not found",
+                            prop.name,
+                            name
+                        )
+                    })?;
                 let mut args = index_args.to_vec();
                 args.push(value);
-                let (_, final_self) = self.invoke_method(
-                    recv_val.clone(),
-                    &method,
-                    &args,
-                    None,
-                    &decl_class,
-                )?;
+                let (_, final_self) =
+                    self.invoke_method(recv_val.clone(), &method, &args, None, &decl_class)?;
                 if let Some(path) = writeback {
                     self.assign_variable(path, final_self)?;
                 }
                 Ok(())
             }
-            None => Err(anyhow::anyhow!("property '{}' has no write accessor", prop.name)),
+            None => Err(anyhow::anyhow!(
+                "property '{}' has no write accessor",
+                prop.name
+            )),
         }
     }
 
@@ -1585,10 +1724,13 @@ impl Interpreter {
             .find_class(&declaring_class)
             .and_then(|c| c.parent.clone())
             .ok_or_else(|| anyhow::anyhow!("class '{}' has no parent", declaring_class))?;
-        let (decl_class, method) = self
-            .find_method_ctx(&parent, &method_name)
-            .ok_or_else(|| {
-                anyhow::anyhow!("no inherited method '{}' in parent of '{}'", method_name, declaring_class)
+        let (decl_class, method) =
+            self.find_method_ctx(&parent, &method_name).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "no inherited method '{}' in parent of '{}'",
+                    method_name,
+                    declaring_class
+                )
             })?;
         let obj = self
             .method_self
@@ -1639,8 +1781,7 @@ impl Interpreter {
             class_name: class_name.to_string(),
             fields,
         };
-        let (_, final_self) =
-            self.invoke_method(obj, constructor, args, None, declaring_class)?;
+        let (_, final_self) = self.invoke_method(obj, constructor, args, None, declaring_class)?;
         Ok(final_self)
     }
 
@@ -1691,7 +1832,8 @@ impl Interpreter {
         }
         // Pascal allows returning via `Result` or the method name.
         self.runtime.set_variable("result".to_string(), Value::Nil);
-        self.runtime.set_variable(method.name.to_lowercase(), Value::Nil);
+        self.runtime
+            .set_variable(method.name.to_lowercase(), Value::Nil);
 
         let body_result = self.execute_block_stmts(&body.statements);
 
@@ -1746,19 +1888,25 @@ impl Interpreter {
     /// Invoke a closure stored in variable `name`.
     fn call_closure(&mut self, name: &str, args: &[Value]) -> Result<Value> {
         let closure = match self.runtime.get_variable_value(name) {
-            Some(Value::Closure { .. }) => {
-                
-                self.runtime.get_variable_value(name).unwrap()
-            }
+            Some(Value::Closure { .. }) => self.runtime.get_variable_value(name).unwrap(),
             _ => return Err(anyhow::anyhow!("{} is not callable", name)),
         };
-        let Value::Closure { params, body, is_function, return_type_name, captured } = closure else {
+        let Value::Closure {
+            params,
+            body,
+            is_function,
+            return_type_name,
+            captured,
+        } = closure
+        else {
             return Err(anyhow::anyhow!("{} is not callable", name));
         };
 
         if params.len() != args.len() {
             return Err(anyhow::anyhow!(
-                "Closure expects {} arguments, got {}", params.len(), args.len()
+                "Closure expects {} arguments, got {}",
+                params.len(),
+                args.len()
             ));
         }
 
@@ -1781,7 +1929,8 @@ impl Interpreter {
                 _ => Value::Nil,
             };
             // Pascal allows returning via either `Result` or the function/closure name.
-            self.runtime.set_variable("result".to_string(), default.clone());
+            self.runtime
+                .set_variable("result".to_string(), default.clone());
             self.runtime.set_variable(name.to_lowercase(), default);
         }
 
@@ -1858,7 +2007,8 @@ impl Interpreter {
             (Value::Integer(l), Value::Real(r)) => Ok(Value::Real(*l as f64 * *r)),
             (Value::Real(l), Value::Integer(r)) => Ok(Value::Real(*l * *r as f64)),
             (Value::Set { elements: l }, Value::Set { elements: r }) => {
-                let result: std::collections::HashSet<i64> = l.iter().filter(|e| r.contains(e)).copied().collect();
+                let result: std::collections::HashSet<i64> =
+                    l.iter().filter(|e| r.contains(e)).copied().collect();
                 Ok(Value::Set { elements: result })
             }
             _ => Err(anyhow::anyhow!("Incompatible types for multiplication")),
@@ -1872,25 +2022,25 @@ impl Interpreter {
                     return Err(anyhow::anyhow!("Division by zero"));
                 }
                 Ok(Value::Integer(l / r))
-            },
+            }
             (Value::Real(l), Value::Real(r)) => {
                 if *r == 0.0 {
                     return Err(anyhow::anyhow!("Division by zero"));
                 }
                 Ok(Value::Real(l / r))
-            },
+            }
             (Value::Integer(l), Value::Real(r)) => {
                 if *r == 0.0 {
                     return Err(anyhow::anyhow!("Division by zero"));
                 }
                 Ok(Value::Real(*l as f64 / *r))
-            },
+            }
             (Value::Real(l), Value::Integer(r)) => {
                 if *r == 0 {
                     return Err(anyhow::anyhow!("Division by zero"));
                 }
                 Ok(Value::Real(*l / *r as f64))
-            },
+            }
             _ => Err(anyhow::anyhow!("Incompatible types for division")),
         }
     }
@@ -1902,7 +2052,7 @@ impl Interpreter {
                     return Err(anyhow::anyhow!("Division by zero"));
                 }
                 Ok(Value::Integer(l / r))
-            },
+            }
             _ => Err(anyhow::anyhow!("div requires integer operands")),
         }
     }
@@ -1914,7 +2064,7 @@ impl Interpreter {
                     return Err(anyhow::anyhow!("Division by zero"));
                 }
                 Ok(Value::Integer(l % r))
-            },
+            }
             _ => Err(anyhow::anyhow!("mod requires integer operands")),
         }
     }
@@ -1935,59 +2085,47 @@ impl Interpreter {
 
     fn compare_values(&self, left: &Value, right: &Value, operator: &str) -> Result<Value> {
         let result = match (left, right) {
-            (Value::Integer(l), Value::Integer(r)) => {
-                match operator {
-                    "<" => l < r,
-                    "<=" => l <= r,
-                    ">" => l > r,
-                    ">=" => l >= r,
-                    _ => false,
-                }
+            (Value::Integer(l), Value::Integer(r)) => match operator {
+                "<" => l < r,
+                "<=" => l <= r,
+                ">" => l > r,
+                ">=" => l >= r,
+                _ => false,
             },
-            (Value::Real(l), Value::Real(r)) => {
-                match operator {
-                    "<" => l < r,
-                    "<=" => l <= r,
-                    ">" => l > r,
-                    ">=" => l >= r,
-                    _ => false,
-                }
+            (Value::Real(l), Value::Real(r)) => match operator {
+                "<" => l < r,
+                "<=" => l <= r,
+                ">" => l > r,
+                ">=" => l >= r,
+                _ => false,
             },
-            (Value::String(l), Value::String(r)) => {
-                match operator {
-                    "<" => l < r,
-                    "<=" => l <= r,
-                    ">" => l > r,
-                    ">=" => l >= r,
-                    _ => false,
-                }
+            (Value::String(l), Value::String(r)) => match operator {
+                "<" => l < r,
+                "<=" => l <= r,
+                ">" => l > r,
+                ">=" => l >= r,
+                _ => false,
             },
-            (Value::Char(l), Value::Char(r)) => {
-                match operator {
-                    "<" => l < r,
-                    "<=" => l <= r,
-                    ">" => l > r,
-                    ">=" => l >= r,
-                    _ => false,
-                }
+            (Value::Char(l), Value::Char(r)) => match operator {
+                "<" => l < r,
+                "<=" => l <= r,
+                ">" => l > r,
+                ">=" => l >= r,
+                _ => false,
             },
-            (Value::Boolean(l), Value::Boolean(r)) => {
-                match operator {
-                    "<" => !*l && *r,
-                    "<=" => !*l || *r,
-                    ">" => *l && !*r,
-                    ">=" => *l || !*r,
-                    _ => false,
-                }
+            (Value::Boolean(l), Value::Boolean(r)) => match operator {
+                "<" => !*l && *r,
+                "<=" => !*l || *r,
+                ">" => *l && !*r,
+                ">=" => *l || !*r,
+                _ => false,
             },
-            (Value::Enum { ordinal: l, .. }, Value::Enum { ordinal: r, .. }) => {
-                match operator {
-                    "<" => l < r,
-                    "<=" => l <= r,
-                    ">" => l > r,
-                    ">=" => l >= r,
-                    _ => false,
-                }
+            (Value::Enum { ordinal: l, .. }, Value::Enum { ordinal: r, .. }) => match operator {
+                "<" => l < r,
+                "<=" => l <= r,
+                ">" => l > r,
+                ">=" => l >= r,
+                _ => false,
             },
             _ => return Err(anyhow::anyhow!("Incompatible types for comparison")),
         };
@@ -2047,11 +2185,13 @@ impl Interpreter {
     fn collect_index_chain(expr: &Expr) -> Option<(&str, Vec<&Expr>)> {
         match expr {
             Expr::Variable(name) => Some((name.as_str(), vec![])),
-            Expr::FunctionCall { name, arguments } if name == "__index__" && arguments.len() == 2 => {
+            Expr::FunctionCall { name, arguments }
+                if name == "__index__" && arguments.len() == 2 =>
+            {
                 let (root, mut indices) = Self::collect_index_chain(&arguments[0])?;
                 indices.push(&arguments[1]);
                 Some((root, indices))
-            },
+            }
             _ => None,
         }
     }
@@ -2060,7 +2200,7 @@ impl Interpreter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::{Block, Statement, Expr, Literal, FieldVisibility};
+    use crate::ast::{Block, Expr, FieldVisibility, Literal, Statement};
 
     #[test]
     fn test_interpreter_creation() {
@@ -2071,7 +2211,7 @@ mod tests {
     #[test]
     fn test_variable_declaration() {
         let mut interp = Interpreter::new(false);
-        
+
         let block = Block {
             consts: vec![],
             types: vec![],
@@ -2097,7 +2237,7 @@ mod tests {
     #[test]
     fn test_arithmetic_operations() {
         let mut interp = Interpreter::new(false);
-        
+
         let expr = Expr::BinaryOp {
             left: Box::new(Expr::Literal(Literal::Integer(5))),
             operator: "+".to_string(),
@@ -2111,7 +2251,7 @@ mod tests {
     #[test]
     fn test_variable_assignment() {
         let mut interp = Interpreter::new(false);
-        
+
         let assignment = Statement::Assignment {
             target: Expr::Variable("x".to_string()),
             value: Expr::Literal(Literal::Integer(42)),

@@ -3,7 +3,7 @@
 //! Generic types, type inference improvements, operator overloading
 
 use crate::ast::{Expr, Type};
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use std::collections::HashMap;
 
 /// Generic type parameter
@@ -201,7 +201,11 @@ impl TypeInference {
             Expr::Literal(crate::ast::Literal::Boolean(_)) => Type::Boolean,
             Expr::Literal(crate::ast::Literal::Char(_)) => Type::Char,
             Expr::Literal(crate::ast::Literal::String(_)) => Type::String,
-            Expr::BinaryOp { operator, left, right } => {
+            Expr::BinaryOp {
+                operator,
+                left,
+                right,
+            } => {
                 let lt = Self::infer_from_expr(left);
                 let rt = Self::infer_from_expr(right);
                 match operator.as_str() {
@@ -217,11 +221,7 @@ impl TypeInference {
             }
             Expr::UnaryOp { operator, operand } => {
                 let t = Self::infer_from_expr(operand);
-                if operator == "not" {
-                    Type::Boolean
-                } else {
-                    t
-                }
+                if operator == "not" { Type::Boolean } else { t }
             }
             _ => Type::Integer,
         }

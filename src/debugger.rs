@@ -2,8 +2,8 @@
 //!
 //! Supports breaking on procedure/function entry and inspecting variables.
 
-use crate::interpreter::Interpreter;
 use crate::ast::Program;
+use crate::interpreter::Interpreter;
 use std::collections::HashSet;
 use std::io::{self, BufRead, Write};
 
@@ -47,7 +47,9 @@ pub fn run_with_debugger(
     let breakpoints = session.breakpoints.clone();
     let watch_exprs = session.watch_expressions.clone();
 
-    interp.debug_breakpoint_check = Some(Box::new(move |name| breakpoints.contains(&name.to_lowercase())));
+    interp.debug_breakpoint_check = Some(Box::new(move |name| {
+        breakpoints.contains(&name.to_lowercase())
+    }));
     interp.debug_breakpoint_handler = Some(Box::new(move |i| {
         debug_prompt_with_watch(i, &watch_exprs);
     }));

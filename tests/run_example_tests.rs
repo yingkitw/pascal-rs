@@ -7,15 +7,21 @@ use pascal::parser::Parser;
 #[allow(dead_code)]
 fn run_example(source: &str) -> Result<(), String> {
     let mut parser = Parser::new(source);
-    let program = parser.parse_program().map_err(|e| format!("Parse error: {:?}", e))?;
+    let program = parser
+        .parse_program()
+        .map_err(|e| format!("Parse error: {:?}", e))?;
     let mut interp = Interpreter::new(false);
-    interp.run_program(&program).map_err(|e| format!("Runtime error: {:?}", e))?;
+    interp
+        .run_program(&program)
+        .map_err(|e| format!("Runtime error: {:?}", e))?;
     Ok(())
 }
 
 fn parse_only(source: &str) -> Result<(), String> {
     let mut parser = Parser::new(source);
-    parser.parse_program().map_err(|e| format!("Parse error: {:?}", e))?;
+    parser
+        .parse_program()
+        .map_err(|e| format!("Parse error: {:?}", e))?;
     Ok(())
 }
 

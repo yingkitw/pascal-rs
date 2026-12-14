@@ -8,8 +8,7 @@ pub mod passes;
 
 pub use advanced::AdvancedOptimizer;
 pub use modular_pipeline::{
-    OptimizationLevel, OptimizationPipeline, OptimizationResult, PipelineConfig,
-    TargetArchitecture,
+    OptimizationLevel, OptimizationPipeline, OptimizationResult, PipelineConfig, TargetArchitecture,
 };
 
 use crate::ast::{Block, Expr, Literal, Program, Stmt};
@@ -265,10 +264,7 @@ impl Optimizer {
                 }
             }
             Stmt::For {
-                start,
-                end,
-                body,
-                ..
+                start, end, body, ..
             } => {
                 Optimizer::collect_calls_from_expr(start, calls);
                 Optimizer::collect_calls_from_expr(end, calls);
@@ -276,7 +272,10 @@ impl Optimizer {
                     Optimizer::collect_calls_from_stmt(s, calls);
                 }
             }
-            Stmt::Repeat { body, until_condition } => {
+            Stmt::Repeat {
+                body,
+                until_condition,
+            } => {
                 Optimizer::collect_calls_from_expr(until_condition, calls);
                 for s in body {
                     Optimizer::collect_calls_from_stmt(s, calls);
@@ -321,7 +320,10 @@ impl Optimizer {
                     }
                 }
             }
-            Stmt::With { variable, statements } => {
+            Stmt::With {
+                variable,
+                statements,
+            } => {
                 Optimizer::collect_calls_from_expr(variable, calls);
                 for s in statements {
                     Optimizer::collect_calls_from_stmt(s, calls);
@@ -354,8 +356,12 @@ impl Optimizer {
         let mut used = HashSet::new();
         Optimizer::collect_calls(block, &mut used);
 
-        block.procedures.retain(|p| used.contains(&p.name.to_lowercase()));
-        block.functions.retain(|f| used.contains(&f.name.to_lowercase()));
+        block
+            .procedures
+            .retain(|p| used.contains(&p.name.to_lowercase()));
+        block
+            .functions
+            .retain(|f| used.contains(&f.name.to_lowercase()));
     }
 
     /// Peephole optimization on assembly instructions
@@ -378,19 +384,20 @@ impl Optimizer {
 
             // Optimize push/pop pairs: push rax; pop rax -> nothing
             if i + 1 < instructions.len()
-                && inst.trim().starts_with("push") && instructions[i + 1].trim().starts_with("pop")
-                {
-                    let push_reg = inst.trim().strip_prefix("push").unwrap().trim();
-                    let pop_reg = instructions[i + 1]
-                        .trim()
-                        .strip_prefix("pop")
-                        .unwrap()
-                        .trim();
-                    if push_reg == pop_reg {
-                        i += 2;
-                        continue;
-                    }
+                && inst.trim().starts_with("push")
+                && instructions[i + 1].trim().starts_with("pop")
+            {
+                let push_reg = inst.trim().strip_prefix("push").unwrap().trim();
+                let pop_reg = instructions[i + 1]
+                    .trim()
+                    .strip_prefix("pop")
+                    .unwrap()
+                    .trim();
+                if push_reg == pop_reg {
+                    i += 2;
+                    continue;
                 }
+            }
 
             // Optimize add rax, 0 -> nothing
             if inst.contains("add") && inst.contains(", 0") {

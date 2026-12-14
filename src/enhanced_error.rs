@@ -1,5 +1,5 @@
 //! Enhanced error handling for Pascal compiler
-//! 
+//!
 //! Provides comprehensive error reporting with source location tracking,
 //! proper error hierarchy, and diagnostic information.
 
@@ -92,12 +92,12 @@ impl SourceManager {
             let mut line = 1;
             let mut column = 1;
             let mut current_offset = 0;
-            
+
             for (i, c) in content.chars().enumerate() {
                 if i >= offset {
                     break;
                 }
-                
+
                 if c == '\n' {
                     line += 1;
                     column = 1;
@@ -106,7 +106,7 @@ impl SourceManager {
                 }
                 current_offset = i + 1;
             }
-            
+
             SourceLocation {
                 file_id,
                 line,
@@ -185,7 +185,10 @@ impl DiagnosticSeverity {
 
     /// Check if this severity should be reported
     pub fn should_report(&self) -> bool {
-        matches!(self, DiagnosticSeverity::Error | DiagnosticSeverity::Warning)
+        matches!(
+            self,
+            DiagnosticSeverity::Error | DiagnosticSeverity::Warning
+        )
     }
 }
 
@@ -271,7 +274,12 @@ impl Diagnostic {
             file_path
         };
 
-        let mut output = format!("{}: {}: {}", location_str, self.severity.as_str(), self.message);
+        let mut output = format!(
+            "{}: {}: {}",
+            location_str,
+            self.severity.as_str(),
+            self.message
+        );
 
         if let Some(code) = &self.code {
             output.push_str(&format!(" (code: {})", code));
@@ -284,7 +292,11 @@ impl Diagnostic {
 
         // Add related diagnostics
         for related in &self.related_diagnostics {
-            output.push_str(&format!("\n  = {}: {}", related.severity.as_str(), related.message));
+            output.push_str(&format!(
+                "\n  = {}: {}",
+                related.severity.as_str(),
+                related.message
+            ));
         }
 
         output
@@ -350,9 +362,7 @@ pub enum CompilerError {
     },
 
     #[error("Configuration error: {message}")]
-    ConfigError {
-        message: String,
-    },
+    ConfigError { message: String },
 }
 
 impl CompilerError {
@@ -362,18 +372,44 @@ impl CompilerError {
     }
 
     /// Create a syntax error
-    pub fn syntax_error(location: SourceLocation, message: String, expected_tokens: Vec<String>) -> Self {
-        Self::SyntaxError { location, message, expected_tokens }
+    pub fn syntax_error(
+        location: SourceLocation,
+        message: String,
+        expected_tokens: Vec<String>,
+    ) -> Self {
+        Self::SyntaxError {
+            location,
+            message,
+            expected_tokens,
+        }
     }
 
     /// Create a semantic error
-    pub fn semantic_error(location: SourceLocation, message: String, suggestion: Option<String>) -> Self {
-        Self::SemanticError { location, message, suggestion }
+    pub fn semantic_error(
+        location: SourceLocation,
+        message: String,
+        suggestion: Option<String>,
+    ) -> Self {
+        Self::SemanticError {
+            location,
+            message,
+            suggestion,
+        }
     }
 
     /// Create a type error
-    pub fn type_error(location: SourceLocation, message: String, expected: String, found: String) -> Self {
-        Self::TypeError { location, message, expected, found }
+    pub fn type_error(
+        location: SourceLocation,
+        message: String,
+        expected: String,
+        found: String,
+    ) -> Self {
+        Self::TypeError {
+            location,
+            message,
+            expected,
+            found,
+        }
     }
 
     /// Create a code generation error
@@ -430,39 +466,47 @@ impl CompilerError {
     /// Format the error as a diagnostic
     pub fn to_diagnostic(&self, _source_manager: &SourceManager) -> Diagnostic {
         let _severity = self.severity();
-        let location = self.location().copied().unwrap_or_else(|| SourceLocation::new(0, 0, 0, 0, 0));
-        
+        let location = self
+            .location()
+            .copied()
+            .unwrap_or_else(|| SourceLocation::new(0, 0, 0, 0, 0));
+
         let message = self.to_string();
-        
+
         match self {
-            CompilerError::SyntaxError { expected_tokens, .. } => {
+            CompilerError::SyntaxError {
+                expected_tokens, ..
+            } => {
                 let suggestions = expected_tokens
                     .iter()
                     .map(|token| {
-                        let mut suggestion = ErrorSuggestion::new(format!("Did you mean '{}'?", token));
+                        let mut suggestion =
+                            ErrorSuggestion::new(format!("Did you mean '{}'?", token));
                         suggestion.code_snippet = Some(token.clone());
                         suggestion
                     })
                     .collect();
-                
-                Diagnostic::error(location, message)
-                    .with_suggestions(suggestions)
-            },
+
+                Diagnostic::error(location, message).with_suggestions(suggestions)
+            }
             CompilerError::SemanticError { suggestion, .. } => {
                 let suggestions = if let Some(suggestion) = suggestion {
                     vec![ErrorSuggestion::new(suggestion.clone())]
                 } else {
                     Vec::new()
                 };
-                
-                Diagnostic::error(location, message)
-                    .with_suggestions(suggestions)
-            },
-            CompilerError::TypeError { expected, found, .. } => {
-                let suggestion = ErrorSuggestion::new(format!("Expected type '{}', found type '{}'", expected, found));
-                Diagnostic::error(location, message)
-                    .with_suggestion(suggestion)
-            },
+
+                Diagnostic::error(location, message).with_suggestions(suggestions)
+            }
+            CompilerError::TypeError {
+                expected, found, ..
+            } => {
+                let suggestion = ErrorSuggestion::new(format!(
+                    "Expected type '{}', found type '{}'",
+                    expected, found
+                ));
+                Diagnostic::error(location, message).with_suggestion(suggestion)
+            }
             _ => Diagnostic::error(location, message),
         }
     }
@@ -543,14 +587,14 @@ impl ErrorReporter {
     /// Format all diagnostics
     pub fn format_diagnostics(&self) -> String {
         let mut output = String::new();
-        
+
         for diagnostic in &self.diagnostics {
             if !output.is_empty() {
                 output.push('\n');
             }
             output.push_str(&diagnostic.format(&self.source_manager));
         }
-        
+
         output
     }
 
@@ -577,11 +621,15 @@ pub mod error_utils {
         }
 
         // Simple similarity check
-        let best_candidate = candidates.iter()
+        let best_candidate = candidates
+            .iter()
             .map(|c| (c, strsim::jaro_winkler(identifier, c)))
-            .max_by(|(_, sim1), (_, sim2)| sim1.partial_cmp(sim2).unwrap_or(std::cmp::Ordering::Less))?;
+            .max_by(|(_, sim1), (_, sim2)| {
+                sim1.partial_cmp(sim2).unwrap_or(std::cmp::Ordering::Less)
+            })?;
 
-        if best_candidate.1 > 0.7 { // Similarity threshold
+        if best_candidate.1 > 0.7 {
+            // Similarity threshold
             Some(format!("Did you mean '{}'?", best_candidate.0))
         } else {
             None
@@ -590,10 +638,7 @@ pub mod error_utils {
 
     /// Create a suggestion for missing semicolon
     pub fn suggest_semicolon() -> ErrorSuggestion {
-        ErrorSuggestion::with_replacement(
-            "Missing semicolon".to_string(),
-            ";".to_string(),
-        )
+        ErrorSuggestion::with_replacement("Missing semicolon".to_string(), ";".to_string())
     }
 
     /// Create a suggestion for missing closing bracket
@@ -604,7 +649,7 @@ pub mod error_utils {
             '{' => '}',
             _ => '?',
         };
-        
+
         ErrorSuggestion::with_replacement(
             format!("Missing closing '{}'", closing),
             closing.to_string(),
@@ -613,9 +658,7 @@ pub mod error_utils {
 
     /// Create a suggestion for missing begin/end
     pub fn suggest_begin_end() -> ErrorSuggestion {
-        ErrorSuggestion::new(
-            "Consider using 'begin' and 'end' to group statements".to_string(),
-        )
+        ErrorSuggestion::new("Consider using 'begin' and 'end' to group statements".to_string())
     }
 }
 
@@ -641,7 +684,7 @@ mod tests {
     fn test_diagnostic_creation() {
         let location = SourceLocation::new(0, 1, 1, 0, 1);
         let diagnostic = Diagnostic::error(location, "Test error message".to_string());
-        
+
         assert_eq!(diagnostic.severity, DiagnosticSeverity::Error);
         assert_eq!(diagnostic.location, location);
         assert_eq!(diagnostic.message, "Test error message");
@@ -651,11 +694,11 @@ mod tests {
     #[test]
     fn test_error_reporter() {
         let mut reporter = ErrorReporter::new();
-        
+
         let location = SourceLocation::new(0, 1, 1, 0, 1);
         let diagnostic = Diagnostic::error(location, "Test error".to_string());
         reporter.add_diagnostic(diagnostic);
-        
+
         assert_eq!(reporter.error_count(), 1);
         assert_eq!(reporter.warning_count(), 0);
         assert!(!reporter.has_errors());

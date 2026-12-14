@@ -1,5 +1,6 @@
 //! Declaration parsing for the Pascal parser
 
+use crate::ParseError;
 use crate::ast::{
     Block, ClassDecl, ConstDecl, FieldDecl, FieldVisibility, FunctionDecl, MethodDecl, Parameter,
     ProcedureDecl, PropertyDecl, SimpleType, Type, TypeDecl, Unit, UnitImplementation,
@@ -8,7 +9,6 @@ use crate::ast::{
 use crate::constant_eval;
 use crate::parser::{ParseResult, Parser};
 use crate::tokens::Token;
-use crate::ParseError;
 
 impl<'a> Parser<'a> {
     /// Parse a complete program
@@ -56,7 +56,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected program name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -80,7 +80,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected unit name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -258,7 +258,7 @@ impl<'a> Parser<'a> {
     /// Syntax: `[ ( ParentIface ) ] method-sigs... end`
     /// Method signatures have no bodies: `procedure P(x: T);` / `function F: T;`
     fn parse_interface_decl_after_keyword(&mut self) -> ParseResult<crate::ast::InterfaceDecl> {
-        use crate::ast::{InterfaceDecl, MethodDecl, FieldVisibility};
+        use crate::ast::{FieldVisibility, InterfaceDecl, MethodDecl};
 
         let mut parent = None;
         if self.check(Token::LeftParen) {
@@ -289,7 +289,7 @@ impl<'a> Parser<'a> {
                         _ => {
                             return Err(ParseError::UnexpectedToken(
                                 "expected interface method name".to_string(),
-                            ))
+                            ));
                         }
                     };
                     let params = self.parse_parameters()?;
@@ -299,7 +299,10 @@ impl<'a> Parser<'a> {
                     } else {
                         None
                     };
-                    self.consume_or_skip(Token::Semicolon, &[Token::End, Token::Procedure, Token::Function]);
+                    self.consume_or_skip(
+                        Token::Semicolon,
+                        &[Token::End, Token::Procedure, Token::Function],
+                    );
                     methods.push(MethodDecl {
                         name: mname,
                         parameters: params,
@@ -506,7 +509,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected procedure name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -543,7 +546,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected function name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -779,7 +782,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected class name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -864,7 +867,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected method name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -1233,7 +1236,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected property name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -1246,7 +1249,10 @@ impl<'a> Parser<'a> {
             while let Some(Token::Identifier(n)) = self.peek() {
                 let pname = n.clone();
                 self.advance();
-                self.consume_or_skip(Token::Colon, &[Token::RightBracket, Token::Comma, Token::Semicolon]);
+                self.consume_or_skip(
+                    Token::Colon,
+                    &[Token::RightBracket, Token::Comma, Token::Semicolon],
+                );
                 let ptype = self
                     .parse_type()
                     .unwrap_or(Type::Simple(SimpleType::Integer));
@@ -1340,7 +1346,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected procedure name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -1406,7 +1412,7 @@ impl<'a> Parser<'a> {
             _ => {
                 return Err(ParseError::UnexpectedToken(
                     "expected function name".to_string(),
-                ))
+                ));
             }
         };
 
@@ -1639,7 +1645,11 @@ impl<'a> Parser<'a> {
                     });
                 }
                 match *element_type {
-                    Type::Array { index_type, element_type, range } => Type::Array {
+                    Type::Array {
+                        index_type,
+                        element_type,
+                        range,
+                    } => Type::Array {
                         index_type,
                         element_type,
                         range,
@@ -1804,18 +1814,16 @@ impl<'a> Parser<'a> {
             Some(e) => match constant_eval::eval_constant(&e) {
                 Ok(Some(lit)) => Ok(Some(lit)),
                 Ok(None) => {
-                    self.errors
-                        .push(ParseError::CompilationError(
-                            "constant expression required for const".to_string(),
-                        ));
+                    self.errors.push(ParseError::CompilationError(
+                        "constant expression required for const".to_string(),
+                    ));
                     Ok(None)
                 }
                 Err(e) => {
-                    self.errors
-                        .push(ParseError::CompilationError(format!(
-                            "invalid constant expression: {}",
-                            e
-                        )));
+                    self.errors.push(ParseError::CompilationError(format!(
+                        "invalid constant expression: {}",
+                        e
+                    )));
                     Ok(None)
                 }
             },
@@ -1835,7 +1843,10 @@ impl<'a> Parser<'a> {
                 if let Some(Token::IntegerLiteral(end)) = self.peek() {
                     let end_val = *end;
                     self.advance();
-                    Ok((Some((start_val, end_val)), Type::Simple(SimpleType::Integer)))
+                    Ok((
+                        Some((start_val, end_val)),
+                        Type::Simple(SimpleType::Integer),
+                    ))
                 } else {
                     Ok((None, Type::Simple(SimpleType::Integer)))
                 }
@@ -1846,7 +1857,6 @@ impl<'a> Parser<'a> {
             Ok((None, Type::Simple(SimpleType::Integer)))
         }
     }
-
 }
 
 #[cfg(test)]
@@ -1920,10 +1930,18 @@ end.
         let var = &program.block.vars[0];
         // Outer dim is 1..3, inner is 1..4, element type is integer.
         match &var.variable_type {
-            Type::Array { range: outer, element_type, .. } => {
+            Type::Array {
+                range: outer,
+                element_type,
+                ..
+            } => {
                 assert_eq!(*outer, Some((1, 3)), "outer dim range");
                 match element_type.as_ref() {
-                    Type::Array { range: inner, element_type: innermost, .. } => {
+                    Type::Array {
+                        range: inner,
+                        element_type: innermost,
+                        ..
+                    } => {
                         assert_eq!(*inner, Some((1, 4)), "inner dim range");
                         assert_eq!(
                             **innermost,
@@ -1971,7 +1989,11 @@ end.
         let program = parser.parse_program().expect("parse should succeed");
         let var = &program.block.vars[0];
         match &var.variable_type {
-            Type::Array { range, element_type, .. } => {
+            Type::Array {
+                range,
+                element_type,
+                ..
+            } => {
                 assert_eq!(*range, Some((1, 10)));
                 assert_eq!(**element_type, Type::Simple(SimpleType::Integer));
             }

@@ -32,8 +32,7 @@ fn repo_root() -> std::path::PathBuf {
 
 fn read_root_doc(name: &str) -> String {
     let path = repo_root().join(name);
-    fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("failed to read {}: {}", path.display(), e))
+    fs::read_to_string(&path).unwrap_or_else(|e| panic!("failed to read {}: {}", path.display(), e))
 }
 
 #[test]

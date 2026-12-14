@@ -3,8 +3,8 @@
 //! always match what the compiler accepts.
 
 use crate::gui::designer::FormModel;
-use pascal::lexer::Lexer;
 use pascal::Token;
+use pascal::lexer::Lexer;
 use std::path::{Path, PathBuf};
 
 /// An open `.pas` file plus its optional visual form definition.
@@ -76,12 +76,15 @@ fn scan_dir(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
     if depth > 8 {
         return;
     }
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() {
-            if name.starts_with('.') || matches!(name.as_str(), "target" | "build" | "node_modules") {
+            if name.starts_with('.') || matches!(name.as_str(), "target" | "build" | "node_modules")
+            {
                 continue;
             }
             scan_dir(&path, out, depth + 1);
@@ -99,15 +102,89 @@ fn is_keyword(token: &Token) -> bool {
     use Token::*;
     matches!(
         token,
-        Program | Var | Const | Type | Begin | End | If | Then | Else | While | Do
-            | For | To | DownTo | Repeat | Until | Case | Of | When | With | Procedure
-            | Function | Forward | External | Inline | Assembler | Uses | Unit | Interface
-            | Implementation | Initialization | Finalization | Class | Object | Inherited
-            | Virtual | Override | Abstract | Sealed | Private | Protected | Public | Published
-            | Property | Read | Write | Constructor | Destructor | Operator | Try | Except
-            | Finally | Raise | Exit | Break | Continue | Goto | Label | Array | Record | Set
-            | File | Packed | String | Integer | Real | Boolean | Char | Pointer | Nil | True
-            | False | And | Or | Not | Xor | Shl | Shr | Mod | In | Is | As | Divide
+        Program
+            | Var
+            | Const
+            | Type
+            | Begin
+            | End
+            | If
+            | Then
+            | Else
+            | While
+            | Do
+            | For
+            | To
+            | DownTo
+            | Repeat
+            | Until
+            | Case
+            | Of
+            | When
+            | With
+            | Procedure
+            | Function
+            | Forward
+            | External
+            | Inline
+            | Assembler
+            | Uses
+            | Unit
+            | Interface
+            | Implementation
+            | Initialization
+            | Finalization
+            | Class
+            | Object
+            | Inherited
+            | Virtual
+            | Override
+            | Abstract
+            | Sealed
+            | Private
+            | Protected
+            | Public
+            | Published
+            | Property
+            | Read
+            | Write
+            | Constructor
+            | Destructor
+            | Operator
+            | Try
+            | Except
+            | Finally
+            | Raise
+            | Exit
+            | Break
+            | Continue
+            | Goto
+            | Label
+            | Array
+            | Record
+            | Set
+            | File
+            | Packed
+            | String
+            | Integer
+            | Real
+            | Boolean
+            | Char
+            | Pointer
+            | Nil
+            | True
+            | False
+            | And
+            | Or
+            | Not
+            | Xor
+            | Shl
+            | Shr
+            | Mod
+            | In
+            | Is
+            | As
+            | Divide
     )
 }
 
@@ -149,7 +226,9 @@ pub fn pascal_layouter(
     let mut lexer = Lexer::new(source);
     let mut pos = 0usize;
     while let Some(result) = lexer.next_token() {
-        let Ok((start, token, end)) = result else { break };
+        let Ok((start, token, end)) = result else {
+            break;
+        };
         if start > pos {
             job.append(
                 &source[pos..start],

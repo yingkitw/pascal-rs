@@ -9,7 +9,7 @@
 //! Project manifest: `pascal.toml`
 //! Lock file: `pascal.lock`
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use colored::Colorize;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -319,10 +319,11 @@ impl BuildSystem {
         let mut manifest = Manifest::load(&manifest_path)?;
         // Apply profile overrides from PASCAL_PROFILE env (e.g. dev, release)
         if let Ok(profile_name) = std::env::var("PASCAL_PROFILE")
-            && let Some(overrides) = manifest.profile.get(&profile_name) {
-                overrides.merge_into(&mut manifest.build);
-                manifest.build.active_profile = Some(profile_name);
-            }
+            && let Some(overrides) = manifest.profile.get(&profile_name)
+        {
+            overrides.merge_into(&mut manifest.build);
+            manifest.build.active_profile = Some(profile_name);
+        }
         Ok(Self {
             project_root: project_root.to_path_buf(),
             manifest,
@@ -503,7 +504,14 @@ end."#,
 
             if !inc_cache.needs_recompile(&unit.name, &source) {
                 if !quiet {
-                    println!("  {} [{}/{}] {}... {}", "Compiling".green(), compiled + 1, total, unit.name, "cached".cyan());
+                    println!(
+                        "  {} [{}/{}] {}... {}",
+                        "Compiling".green(),
+                        compiled + 1,
+                        total,
+                        unit.name,
+                        "cached".cyan()
+                    );
                 }
                 compiled += 1;
                 continue;
@@ -524,17 +532,16 @@ end."#,
                 Ok(mut program) => {
                     let opt_level = self.manifest.build.optimization;
                     if opt_level > 0
-                        && let Err(e) =
-                            crate::optimizer::optimize_program(&mut program, opt_level)
-                        {
-                            if !quiet {
-                                println!(" {}", "FAILED".red());
-                            }
-                            eprintln!("    Optimization error: {}", e);
-                            errors += 1;
-                            compiled += 1;
-                            continue;
+                        && let Err(e) = crate::optimizer::optimize_program(&mut program, opt_level)
+                    {
+                        if !quiet {
+                            println!(" {}", "FAILED".red());
                         }
+                        eprintln!("    Optimization error: {}", e);
+                        errors += 1;
+                        compiled += 1;
+                        continue;
+                    }
 
                     // Run through interpreter to validate
                     let mut interp = crate::interpreter::Interpreter::new(false);

@@ -77,7 +77,9 @@ impl RuntimeEnvironment {
     /// Declare a single variable with a given initial value
     pub fn declare_variable(&mut self, name: &str, value: Value) -> Result<()> {
         let name_lower = name.to_lowercase();
-        let scope = self.scopes.last_mut()
+        let scope = self
+            .scopes
+            .last_mut()
             .ok_or_else(|| anyhow::anyhow!("No scope available for variable declaration"))?;
         if scope.contains_key(&name_lower) {
             return Err(anyhow::anyhow!("Variable '{}' already declared", name));
@@ -141,12 +143,17 @@ impl RuntimeEnvironment {
             return Ok(());
         }
         match val {
-            Value::Array { elements, lower_bound } => {
+            Value::Array {
+                elements,
+                lower_bound,
+            } => {
                 let adjusted = (indices[0] - *lower_bound) as usize;
                 if adjusted >= elements.len() {
                     return Err(anyhow::anyhow!(
                         "Array index out of bounds: index {} (bounds: {}..{})",
-                        indices[0], *lower_bound, *lower_bound + elements.len() as i64 - 1
+                        indices[0],
+                        *lower_bound,
+                        *lower_bound + elements.len() as i64 - 1
                     ));
                 }
                 Self::set_element_at(&mut elements[adjusted], &indices[1..], value)
@@ -159,13 +166,18 @@ impl RuntimeEnvironment {
                     let idx = (indices[0] - 1) as usize; // Pascal strings are 1-indexed
                     if idx >= s.len() {
                         return Err(anyhow::anyhow!(
-                            "String index out of bounds: {} (length: {})", indices[0], s.len()
+                            "String index out of bounds: {} (length: {})",
+                            indices[0],
+                            s.len()
                         ));
                     }
                     s.replace_range(idx..idx + 1, &c.to_string());
                     Ok(())
                 } else {
-                    Err(anyhow::anyhow!("Can only assign char to string index, got {:?}", value))
+                    Err(anyhow::anyhow!(
+                        "Can only assign char to string index, got {:?}",
+                        value
+                    ))
                 }
             }
             _ => Err(anyhow::anyhow!("Cannot index into value of type {:?}", val)),
@@ -180,14 +192,14 @@ mod tests {
     #[test]
     fn test_scope_management() {
         let mut runtime = RuntimeEnvironment::new(false);
-        
+
         // Test initial global scope
         assert_eq!(runtime.scopes.len(), 1);
-        
+
         // Test entering scope
         runtime.enter_scope();
         assert_eq!(runtime.scopes.len(), 2);
-        
+
         // Test exiting scope
         runtime.exit_scope();
         assert_eq!(runtime.scopes.len(), 1);
@@ -196,10 +208,10 @@ mod tests {
     #[test]
     fn test_variable_declaration() {
         let mut runtime = RuntimeEnvironment::new(false);
-        
+
         let vars = ["x", "y", "z"];
         runtime.declare_variables(&vars).unwrap();
-        
+
         assert!(runtime.get_variable_value("x").is_some());
         assert!(runtime.get_variable_value("y").is_some());
         assert!(runtime.get_variable_value("z").is_some());

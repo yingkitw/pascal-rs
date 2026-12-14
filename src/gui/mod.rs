@@ -111,7 +111,9 @@ impl GuiApp {
                 self.active = self.files.len() - 1;
                 self.status = format!("Opened {}", path.display());
             }
-            Err(e) => self.messages.push(format!("Error opening {}: {}", path.display(), e)),
+            Err(e) => self
+                .messages
+                .push(format!("Error opening {}: {}", path.display(), e)),
         }
     }
 
@@ -128,7 +130,8 @@ impl GuiApp {
         if let Some(dir) = rfd::FileDialog::new().pick_folder() {
             self.root = dir;
             self.project_files = editor::scan_pascal_files(&self.root);
-            self.messages.push(format!("Project: {}", self.root.display()));
+            self.messages
+                .push(format!("Project: {}", self.root.display()));
         }
     }
 
@@ -178,7 +181,8 @@ impl GuiApp {
     /// Ensure the buffer is on disk, then spawn `pascal run|compile`.
     fn run_or_compile(&mut self, compile: bool) {
         if self.runner.is_some() {
-            self.messages.push("A process is already running — press Stop first.".into());
+            self.messages
+                .push("A process is already running — press Stop first.".into());
             return;
         }
         if self.files.is_empty() {
@@ -194,7 +198,8 @@ impl GuiApp {
         match result {
             Ok(r) => {
                 let verb = if compile { "Compiling" } else { "Running" };
-                self.messages.push(format!("--- {} {} ---", verb, path.display()));
+                self.messages
+                    .push(format!("--- {} {} ---", verb, path.display()));
                 self.runner = Some(r);
                 self.status = format!("{} {}", verb, path.display());
             }
@@ -203,16 +208,23 @@ impl GuiApp {
     }
 
     fn poll_runner(&mut self) {
-        let Some(r) = self.runner.as_mut() else { return };
+        let Some(r) = self.runner.as_mut() else {
+            return;
+        };
         while let Ok(ev) = r.rx.try_recv() {
             match ev {
                 runner::RunEvent::Line { text, stderr } => {
-                    self.messages.push(if stderr { format!("stderr: {}", text) } else { text });
+                    self.messages.push(if stderr {
+                        format!("stderr: {}", text)
+                    } else {
+                        text
+                    });
                 }
             }
         }
         if let Some(code) = r.poll() {
-            self.messages.push(format!("--- exited with code {} ---", code));
+            self.messages
+                .push(format!("--- exited with code {} ---", code));
             self.runner = None;
             self.status = "Ready".to_string();
         }
@@ -368,9 +380,8 @@ impl GuiApp {
             });
             ui.menu_button("Help", |ui| {
                 if ui.button("About Pascal IDE").clicked() {
-                    self.messages.push(
-                        "pascal-rs IDE — egui front-end for the pascal compiler".into(),
-                    );
+                    self.messages
+                        .push("pascal-rs IDE — egui front-end for the pascal compiler".into());
                     ui.close();
                 }
             });
@@ -432,7 +443,11 @@ impl GuiApp {
                 self.project_files = editor::scan_pascal_files(&self.root);
             }
         });
-        ui.label(egui::RichText::new(self.root.display().to_string()).weak().small());
+        ui.label(
+            egui::RichText::new(self.root.display().to_string())
+                .weak()
+                .small(),
+        );
         ui.separator();
         egui::ScrollArea::vertical().show(ui, |ui| {
             for path in self.project_files.clone() {
@@ -620,11 +635,7 @@ impl eframe::App for GuiApp {
 
         // Live form preview window.
         if self.preview_open {
-            if let Some(form) = self
-                .files
-                .get(self.active)
-                .and_then(|f| f.form.clone())
-            {
+            if let Some(form) = self.files.get(self.active).and_then(|f| f.form.clone()) {
                 designer::show_preview(
                     ui.ctx(),
                     &form,

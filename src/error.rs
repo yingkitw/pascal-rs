@@ -1,5 +1,5 @@
 //! Simple error types for the Pascal compiler
-//! 
+//!
 //! This module provides backward compatibility with the enhanced error system.
 
 use std::path::PathBuf;

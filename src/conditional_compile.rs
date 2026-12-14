@@ -23,8 +23,9 @@ pub fn preprocess(source: &str, defines: &HashSet<String>) -> String {
             while directive_end < bytes.len() && bytes[directive_end] != b'}' {
                 directive_end += 1;
             }
-            let directive_str =
-                std::str::from_utf8(&bytes[i..directive_end]).unwrap_or("").trim();
+            let directive_str = std::str::from_utf8(&bytes[i..directive_end])
+                .unwrap_or("")
+                .trim();
             let end = if directive_end < bytes.len() {
                 directive_end + 1
             } else {
@@ -35,12 +36,14 @@ pub fn preprocess(source: &str, defines: &HashSet<String>) -> String {
             let currently_including = stack.is_empty() || stack.iter().all(|&x| x);
             let handled = match parts.as_slice() {
                 ["IFDEF", sym] => {
-                    let include = currently_including && defs.contains(&sym.to_string().to_uppercase());
+                    let include =
+                        currently_including && defs.contains(&sym.to_string().to_uppercase());
                     stack.push(include);
                     true
                 }
                 ["IFNDEF", sym] => {
-                    let include = currently_including && !defs.contains(&sym.to_string().to_uppercase());
+                    let include =
+                        currently_including && !defs.contains(&sym.to_string().to_uppercase());
                     stack.push(include);
                     true
                 }

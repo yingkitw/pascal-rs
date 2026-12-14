@@ -1,18 +1,22 @@
 //! Generic type parameter tests for pascal-rs compiler
 //! Tests parsing and interpreter wiring for generic types.
 
-use pascal::parser::Parser;
 use pascal::interpreter::Interpreter;
+use pascal::parser::Parser;
 
 fn parse_program(source: &str) -> Result<pascal::ast::Program, String> {
     let mut parser = Parser::new(source);
-    parser.parse_program().map_err(|e| format!("Parse error: {:?}", e))
+    parser
+        .parse_program()
+        .map_err(|e| format!("Parse error: {:?}", e))
 }
 
 fn run_program(source: &str) -> Result<(), String> {
     let program = parse_program(source)?;
     let mut interpreter = Interpreter::new(false);
-    interpreter.run_program(&program).map_err(|e| format!("Runtime error: {:?}", e))
+    interpreter
+        .run_program(&program)
+        .map_err(|e| format!("Runtime error: {:?}", e))
 }
 
 #[test]
@@ -109,7 +113,8 @@ fn test_generic_wrong_argument_count_errors() {
     );
     let err = result.unwrap_err();
     assert!(
-        err.contains("expected 1 type arguments, got 2") || err.contains("Expected 1 type parameters"),
+        err.contains("expected 1 type arguments, got 2")
+            || err.contains("Expected 1 type parameters"),
         "unexpected error message: {}",
         err
     );

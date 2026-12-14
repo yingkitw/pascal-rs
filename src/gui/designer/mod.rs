@@ -10,10 +10,8 @@ mod preview;
 pub use canvas::{show_canvas, show_palette};
 pub use codegen::{generate_dfm, generate_unit};
 pub use inspector::show_inspector;
-pub use model::{
-    props_for, Control, ControlKind, FormModel, PropKind, PropSpec, PropValue,
-};
-pub use preview::{show_preview, PreviewState};
+pub use model::{Control, ControlKind, FormModel, PropKind, PropSpec, PropValue, props_for};
+pub use preview::{PreviewState, show_preview};
 
 /// Actions the designer wants the app to perform this frame.
 #[derive(Default)]
@@ -50,9 +48,12 @@ pub fn show_designer(
             ui.add_space(2.0);
             if let Some(kind) = *placing {
                 ui.label(
-                    egui::RichText::new(format!("Placing {} — click on the form", kind.pascal_type()))
-                        .small()
-                        .weak(),
+                    egui::RichText::new(format!(
+                        "Placing {} — click on the form",
+                        kind.pascal_type()
+                    ))
+                    .small()
+                    .weak(),
                 );
             }
             let result = show_canvas(ui, form, sel, *placing);

@@ -1,13 +1,17 @@
 //! Interpreter tests runner
 //! Tests program execution validation
-use pascal::parser::Parser;
 use pascal::interpreter::Interpreter;
+use pascal::parser::Parser;
 // Helper to parse and execute a program
 fn execute_program(source: &str) -> Result<(), String> {
     let mut parser = Parser::new(source);
-    let program = parser.parse_program().map_err(|e| format!("Parse error: {:?}", e))?;
+    let program = parser
+        .parse_program()
+        .map_err(|e| format!("Parse error: {:?}", e))?;
     let mut interpreter = Interpreter::new(false);
-    interpreter.run_program(&program).map_err(|e| format!("Runtime error: {:?}", e))?;
+    interpreter
+        .run_program(&program)
+        .map_err(|e| format!("Runtime error: {:?}", e))?;
     Ok(())
 }
 #[test]

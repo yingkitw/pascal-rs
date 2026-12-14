@@ -1,12 +1,10 @@
 //! Load test: compile many small programs sequentially.
 
-use pascal::parser::Parser;
 use pascal::interpreter::Interpreter;
+use pascal::parser::Parser;
 
 fn make_program(i: usize) -> String {
-    format!(
-        "program Load{i};\nvar\n  x: integer;\nbegin\n  x := {i};\nend."
-    )
+    format!("program Load{i};\nvar\n  x: integer;\nbegin\n  x := {i};\nend.")
 }
 
 #[test]

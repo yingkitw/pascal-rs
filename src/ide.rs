@@ -30,14 +30,80 @@ pub struct CompletionCandidate {
 
 /// Pascal reserved words for completion
 pub const PASCAL_KEYWORDS: &[&str] = &[
-    "program", "var", "const", "type", "begin", "end", "if", "then", "else", "while", "do",
-    "for", "to", "downto", "repeat", "until", "case", "of", "when", "with", "procedure",
-    "function", "forward", "external", "inline", "uses", "unit", "interface", "implementation",
-    "library", "package", "and", "or", "not", "xor", "mod", "div", "in", "nil", "true", "false",
-    "class", "constructor", "destructor", "inherited", "override", "virtual", "abstract",
-    "private", "protected", "public", "published", "property", "try", "except", "finally",
-    "raise", "exit", "break", "continue", "asm", "absolute", "packed", "record", "set",
-    "array", "string", "integer", "real", "boolean", "char", "writeln", "write", "read",
+    "program",
+    "var",
+    "const",
+    "type",
+    "begin",
+    "end",
+    "if",
+    "then",
+    "else",
+    "while",
+    "do",
+    "for",
+    "to",
+    "downto",
+    "repeat",
+    "until",
+    "case",
+    "of",
+    "when",
+    "with",
+    "procedure",
+    "function",
+    "forward",
+    "external",
+    "inline",
+    "uses",
+    "unit",
+    "interface",
+    "implementation",
+    "library",
+    "package",
+    "and",
+    "or",
+    "not",
+    "xor",
+    "mod",
+    "div",
+    "in",
+    "nil",
+    "true",
+    "false",
+    "class",
+    "constructor",
+    "destructor",
+    "inherited",
+    "override",
+    "virtual",
+    "abstract",
+    "private",
+    "protected",
+    "public",
+    "published",
+    "property",
+    "try",
+    "except",
+    "finally",
+    "raise",
+    "exit",
+    "break",
+    "continue",
+    "asm",
+    "absolute",
+    "packed",
+    "record",
+    "set",
+    "array",
+    "string",
+    "integer",
+    "real",
+    "boolean",
+    "char",
+    "writeln",
+    "write",
+    "read",
     "readln",
 ];
 
@@ -47,7 +113,9 @@ pub fn completions_at(source: &str, line: usize, character: usize) -> Vec<Comple
     let mut items = Vec::new();
     let mut seen = HashSet::new();
 
-    let add = |items: &mut Vec<CompletionCandidate>, c: CompletionCandidate, seen: &mut HashSet<String>| {
+    let add = |items: &mut Vec<CompletionCandidate>,
+               c: CompletionCandidate,
+               seen: &mut HashSet<String>| {
         if seen.insert(c.label.to_lowercase()) {
             items.push(c);
         }
@@ -277,7 +345,11 @@ mod tests {
         let items = completions_at(src, 4, 5);
         let labels: Vec<_> = items.iter().map(|i| i.label.as_str()).collect();
         assert!(labels.contains(&"count"));
-        assert!(labels.iter().any(|l| l.starts_with("co") || *l == "continue"));
+        assert!(
+            labels
+                .iter()
+                .any(|l| l.starts_with("co") || *l == "continue")
+        );
     }
 
     #[test]

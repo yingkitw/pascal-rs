@@ -1,6 +1,6 @@
 //! Runtime values and scope for the Pascal interpreter
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use std::collections::HashMap;
 
 /// A Pascal exception that propagates through the interpreter
@@ -137,7 +137,6 @@ impl Value {
             _ => Err(anyhow!("Cannot convert {:?} to boolean", self)),
         }
     }
-
 }
 
 /// Variable scope

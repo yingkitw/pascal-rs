@@ -5,7 +5,6 @@
 use crate::{Module, ModuleLoader, ModuleResult, ParallelCompiler, ParallelConfig};
 use serde::{Deserialize, Serialize};
 
-
 /// MCP Server for Pascal compiler operations
 pub struct McpServer {
     compiler: ParallelCompiler,

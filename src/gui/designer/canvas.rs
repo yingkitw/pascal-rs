@@ -99,8 +99,10 @@ pub fn show_canvas(
                 // Resize handle on the selected control (registered after the
                 // body so it wins its own hit region).
                 if *sel == Some(i) {
-                    let handle =
-                        Rect::from_min_size(rect.right_bottom() - Vec2::splat(8.0), Vec2::splat(8.0));
+                    let handle = Rect::from_min_size(
+                        rect.right_bottom() - Vec2::splat(8.0),
+                        Vec2::splat(8.0),
+                    );
                     let hresp = ui.interact(handle, id.with("resize"), Sense::drag());
                     if hresp.dragged() {
                         let d = hresp.drag_delta();
@@ -167,7 +169,10 @@ fn paint_resize_handle(ui: &egui::Ui, rect: Rect) {
     let h = Rect::from_min_size(rect.right_bottom() - Vec2::splat(7.0), Vec2::splat(7.0));
     p.rect_filled(h, CornerRadius::ZERO, SELECTION);
     p.line_segment(
-        [h.left_top() + Vec2::new(2.0, 5.0), h.right_bottom() - Vec2::new(2.0, 2.0)],
+        [
+            h.left_top() + Vec2::new(2.0, 5.0),
+            h.right_bottom() - Vec2::new(2.0, 2.0),
+        ],
         Stroke::new(1.0, Color32::WHITE),
     );
 }
@@ -191,54 +196,112 @@ fn paint_control(ui: &egui::Ui, rect: Rect, c: &Control, _selected: bool) {
     match c.kind {
         ControlKind::Panel => {
             let color = parse_color(&c.text_prop("Color"), CONTROL_BG);
-            p.rect_filled(rect, CornerRadius::ZERO, color.gamma_multiply(alpha as f32 / 255.0));
-            p.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(1.0, CONTROL_BORDER), StrokeKind::Inside);
+            p.rect_filled(
+                rect,
+                CornerRadius::ZERO,
+                color.gamma_multiply(alpha as f32 / 255.0),
+            );
+            p.rect_stroke(
+                rect,
+                CornerRadius::ZERO,
+                Stroke::new(1.0, CONTROL_BORDER),
+                StrokeKind::Inside,
+            );
         }
         ControlKind::GroupBox => {
-            p.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(1.0, CONTROL_BORDER), StrokeKind::Inside);
+            p.rect_stroke(
+                rect,
+                CornerRadius::ZERO,
+                Stroke::new(1.0, CONTROL_BORDER),
+                StrokeKind::Inside,
+            );
             let cap = c.text_prop("Caption");
             let g = caption_text(ui, &cap, 12.0);
             // Caption sits on the top border.
             let pos = Pos2::new(rect.min.x + 6.0, rect.min.y);
             p.rect_filled(
-                Rect::from_min_size(pos - Vec2::new(0.0, g.size().y * 0.5), g.size() + Vec2::splat(4.0)),
+                Rect::from_min_size(
+                    pos - Vec2::new(0.0, g.size().y * 0.5),
+                    g.size() + Vec2::splat(4.0),
+                ),
                 CornerRadius::ZERO,
                 FORM_BG,
             );
             p.galley(pos, g, TEXT_COLOR);
         }
         ControlKind::Button => {
-            p.rect_filled(rect, CornerRadius::new(3.0), CONTROL_BG.gamma_multiply(alpha as f32 / 255.0));
-            p.rect_stroke(rect, CornerRadius::new(3.0), Stroke::new(1.0, CONTROL_BORDER), StrokeKind::Inside);
+            p.rect_filled(
+                rect,
+                CornerRadius::new(3.0),
+                CONTROL_BG.gamma_multiply(alpha as f32 / 255.0),
+            );
+            p.rect_stroke(
+                rect,
+                CornerRadius::new(3.0),
+                Stroke::new(1.0, CONTROL_BORDER),
+                StrokeKind::Inside,
+            );
             // Subtle bottom edge for the raised look.
             p.line_segment(
-                [rect.left_bottom() + Vec2::new(3.0, -1.0), rect.right_bottom() - Vec2::new(3.0, 1.0)],
+                [
+                    rect.left_bottom() + Vec2::new(3.0, -1.0),
+                    rect.right_bottom() - Vec2::new(3.0, 1.0),
+                ],
                 Stroke::new(1.0, CONTROL_BORDER),
             );
-            paint_centered(ui, rect.shrink2(Vec2::new(4.0, 2.0)), &c.text_prop("Caption"));
+            paint_centered(
+                ui,
+                rect.shrink2(Vec2::new(4.0, 2.0)),
+                &c.text_prop("Caption"),
+            );
         }
         ControlKind::Label => {
-            paint_centered(ui, rect.shrink2(Vec2::new(2.0, 0.0)), &c.text_prop("Caption"));
+            paint_centered(
+                ui,
+                rect.shrink2(Vec2::new(2.0, 0.0)),
+                &c.text_prop("Caption"),
+            );
         }
         ControlKind::Edit | ControlKind::Memo => {
             p.rect_filled(rect, CornerRadius::ZERO, FIELD_BG);
-            p.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(1.0, CONTROL_BORDER), StrokeKind::Inside);
+            p.rect_stroke(
+                rect,
+                CornerRadius::ZERO,
+                Stroke::new(1.0, CONTROL_BORDER),
+                StrokeKind::Inside,
+            );
             let text = c.text_prop("Text");
             let g = caption_text(ui, &text, 13.0);
             p.galley(rect.min + Vec2::new(4.0, 3.0), g, TEXT_COLOR);
         }
         ControlKind::CheckBox => {
-            let box_rect = Rect::from_min_size(rect.min + Vec2::new(2.0, (rect.height() - 12.0) * 0.5), Vec2::splat(12.0));
+            let box_rect = Rect::from_min_size(
+                rect.min + Vec2::new(2.0, (rect.height() - 12.0) * 0.5),
+                Vec2::splat(12.0),
+            );
             p.rect_filled(box_rect, CornerRadius::new(2.0), FIELD_BG);
-            p.rect_stroke(box_rect, CornerRadius::new(2.0), Stroke::new(1.0, CONTROL_BORDER), StrokeKind::Inside);
+            p.rect_stroke(
+                box_rect,
+                CornerRadius::new(2.0),
+                Stroke::new(1.0, CONTROL_BORDER),
+                StrokeKind::Inside,
+            );
             if c.bool_prop("Checked") {
                 p.line_segment(
-                    [box_rect.left_top() + Vec2::new(2.5, 6.0), box_rect.center(), box_rect.right_bottom() - Vec2::new(2.5, 2.5)],
+                    [
+                        box_rect.left_top() + Vec2::new(2.5, 6.0),
+                        box_rect.center(),
+                        box_rect.right_bottom() - Vec2::new(2.5, 2.5),
+                    ],
                     Stroke::new(2.0, Color32::from_rgb(0, 90, 200)),
                 );
             }
             let g = caption_text(ui, &c.text_prop("Caption"), 13.0);
-            p.galley(box_rect.right_center() + Vec2::new(5.0, -g.size().y * 0.5), g, TEXT_COLOR);
+            p.galley(
+                box_rect.right_center() + Vec2::new(5.0, -g.size().y * 0.5),
+                g,
+                TEXT_COLOR,
+            );
         }
         ControlKind::RadioButton => {
             let center = rect.min + Vec2::new(8.0, rect.height() * 0.5);
@@ -252,7 +315,12 @@ fn paint_control(ui: &egui::Ui, rect: Rect, c: &Control, _selected: bool) {
         }
         ControlKind::ListBox | ControlKind::ComboBox => {
             p.rect_filled(rect, CornerRadius::ZERO, FIELD_BG);
-            p.rect_stroke(rect, CornerRadius::ZERO, Stroke::new(1.0, CONTROL_BORDER), StrokeKind::Inside);
+            p.rect_stroke(
+                rect,
+                CornerRadius::ZERO,
+                Stroke::new(1.0, CONTROL_BORDER),
+                StrokeKind::Inside,
+            );
             let items = c.text_prop("Items");
             let first = items.lines().next().unwrap_or("");
             let g = caption_text(ui, first, 13.0);
@@ -262,7 +330,11 @@ fn paint_control(ui: &egui::Ui, rect: Rect, c: &Control, _selected: bool) {
                 let ax = rect.right() - 14.0;
                 let ay = rect.center().y;
                 p.line_segment(
-                    [Pos2::new(ax - 4.0, ay - 2.0), Pos2::new(ax, ay + 2.0), Pos2::new(ax + 4.0, ay - 2.0)],
+                    [
+                        Pos2::new(ax - 4.0, ay - 2.0),
+                        Pos2::new(ax, ay + 2.0),
+                        Pos2::new(ax + 4.0, ay - 2.0),
+                    ],
                     Stroke::new(1.2, TEXT_COLOR),
                 );
             }
@@ -272,25 +344,28 @@ fn paint_control(ui: &egui::Ui, rect: Rect, c: &Control, _selected: bool) {
 
 /// The palette strip shown to the left of the canvas.
 pub fn show_palette(ui: &mut egui::Ui, placing: &mut Option<ControlKind>) {
-    egui::ScrollArea::vertical().id_salt("palette").show(ui, |ui| {
-        ui.label(egui::RichText::new("Components").strong());
-        ui.add_space(4.0);
-        for kind in ControlKind::ALL {
-            let selected = *placing == Some(kind);
-            let label = kind.pascal_type();
-            if ui
-                .selectable_label(selected, egui::RichText::new(label).monospace())
-                .clicked()
-            {
-                *placing = if selected { None } else { Some(kind) };
+    egui::ScrollArea::vertical()
+        .id_salt("palette")
+        .show(ui, |ui| {
+            ui.label(egui::RichText::new("Components").strong());
+            ui.add_space(4.0);
+            for kind in ControlKind::ALL {
+                let selected = *placing == Some(kind);
+                let label = kind.pascal_type();
+                if ui
+                    .selectable_label(selected, egui::RichText::new(label).monospace())
+                    .clicked()
+                {
+                    *placing = if selected { None } else { Some(kind) };
+                }
             }
-        }
-        ui.add_space(8.0);
-        ui.label(
-            egui::RichText::new("Click a component,\nthen click the form\nto place it.\n\nEsc cancels.")
+            ui.add_space(8.0);
+            ui.label(
+                egui::RichText::new(
+                    "Click a component,\nthen click the form\nto place it.\n\nEsc cancels.",
+                )
                 .small()
                 .weak(),
-        );
-    });
+            );
+        });
 }
-

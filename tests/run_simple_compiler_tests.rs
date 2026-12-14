@@ -5,7 +5,9 @@ use pascal::parser::Parser;
 // Helper to parse and validate program structure
 fn parse_program(source: &str) -> Result<(), String> {
     let mut parser = Parser::new(source);
-    parser.parse_program().map_err(|e| format!("Parse error: {:?}", e))?;
+    parser
+        .parse_program()
+        .map_err(|e| format!("Parse error: {:?}", e))?;
     Ok(())
 }
 

@@ -1,15 +1,19 @@
 //! Complex validation tests runner
 //! Tests complex language features and edge cases
 
-use pascal::parser::Parser;
 use pascal::interpreter::Interpreter;
+use pascal::parser::Parser;
 
 // Helper to run full compilation pipeline
 fn compile_and_run(source: &str) -> Result<(), String> {
     let mut parser = Parser::new(source);
-    let program = parser.parse_program().map_err(|e| format!("Parse error: {:?}", e))?;
+    let program = parser
+        .parse_program()
+        .map_err(|e| format!("Parse error: {:?}", e))?;
     let mut interpreter = Interpreter::new(false);
-    interpreter.run_program(&program).map_err(|e| format!("Runtime error: {:?}", e))?;
+    interpreter
+        .run_program(&program)
+        .map_err(|e| format!("Runtime error: {:?}", e))?;
     Ok(())
 }
 

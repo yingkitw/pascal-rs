@@ -79,7 +79,7 @@ impl FunctionRegistry {
         if self.functions.contains_key(&name) {
             return Err(anyhow::anyhow!("Function '{}' already defined", name));
         }
-        
+
         self.functions.insert(name, function);
         Ok(())
     }
@@ -117,7 +117,10 @@ impl FunctionConverter {
     /// Convert AST function declaration to user function
     pub fn from_function_decl(decl: &FunctionDecl) -> UserFunction {
         UserFunction::new(
-            decl.parameters.iter().map(|p| (p.name.clone(), p.is_var)).collect(),
+            decl.parameters
+                .iter()
+                .map(|p| (p.name.clone(), p.is_var))
+                .collect(),
             decl.block.clone(),
             true,
             format!("{}", decl.return_type),
@@ -127,7 +130,10 @@ impl FunctionConverter {
     /// Convert AST procedure declaration to user function
     pub fn from_procedure_decl(decl: &ProcedureDecl) -> UserFunction {
         UserFunction::new(
-            decl.parameters.iter().map(|p| (p.name.clone(), p.is_var)).collect(),
+            decl.parameters
+                .iter()
+                .map(|p| (p.name.clone(), p.is_var))
+                .collect(),
             decl.block.clone(),
             false,
             "void".to_string(),
@@ -157,11 +163,11 @@ impl FunctionConverter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::{FunctionDecl, Parameter, SimpleType, Type, FieldVisibility};
+    use crate::ast::{FieldVisibility, FunctionDecl, Parameter, SimpleType, Type};
 
     #[test]
     fn test_user_function_creation() {
-        let block = Block { 
+        let block = Block {
             consts: vec![],
             types: vec![],
             vars: vec![],
@@ -169,19 +175,11 @@ mod tests {
             functions: vec![],
             classes: vec![],
             interfaces: vec![],
-            statements: Vec::new() 
+            statements: Vec::new(),
         };
-        let params = vec![
-            ("x".to_string(), false),
-            ("y".to_string(), true),
-        ];
-        
-        let func = UserFunction::new(
-            params.clone(),
-            block,
-            true,
-            "integer".to_string(),
-        );
+        let params = vec![("x".to_string(), false), ("y".to_string(), true)];
+
+        let func = UserFunction::new(params.clone(), block, true, "integer".to_string());
 
         assert_eq!(func.params(), &params);
         assert!(func.is_function());
@@ -191,8 +189,8 @@ mod tests {
     #[test]
     fn test_function_registry() {
         let mut registry = FunctionRegistry::new();
-        
-        let block = Block { 
+
+        let block = Block {
             consts: vec![],
             types: vec![],
             vars: vec![],
@@ -200,7 +198,7 @@ mod tests {
             functions: vec![],
             classes: vec![],
             interfaces: vec![],
-            statements: Vec::new() 
+            statements: Vec::new(),
         };
         let function = UserFunction::new(
             vec![("x".to_string(), false)],
@@ -209,9 +207,13 @@ mod tests {
             "integer".to_string(),
         );
 
-        assert!(registry.register_function("test_func".to_string(), function).is_ok());
+        assert!(
+            registry
+                .register_function("test_func".to_string(), function)
+                .is_ok()
+        );
         assert!(registry.has_function("test_func"));
-        
+
         let retrieved = registry.get_function("test_func");
         assert!(retrieved.is_some());
     }
@@ -226,8 +228,8 @@ mod tests {
             is_out: false,
             default_value: None,
         }];
-        
-        let block = Block { 
+
+        let block = Block {
             consts: vec![],
             types: vec![],
             vars: vec![],
@@ -235,7 +237,7 @@ mod tests {
             functions: vec![],
             classes: vec![],
             interfaces: vec![],
-            statements: Vec::new() 
+            statements: Vec::new(),
         };
         let ast_func = FunctionDecl {
             name: "test_func".to_string(),

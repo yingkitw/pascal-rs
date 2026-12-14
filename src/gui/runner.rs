@@ -6,7 +6,7 @@
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 
 /// An event emitted by a running child process.
@@ -33,9 +33,7 @@ impl Runner {
 pub fn spawn_pascal(args: &[String]) -> std::io::Result<Runner> {
     let exe = std::env::current_exe()?;
     let mut cmd = Command::new(exe);
-    cmd.args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
 
     // Don't tie the child's lifetime to a project directory that may move.
     if let Some(dir) = std::env::current_dir().ok() {
@@ -52,7 +50,13 @@ pub fn spawn_pascal(args: &[String]) -> std::io::Result<Runner> {
         for line in BufReader::new(stdout).lines() {
             match line {
                 Ok(text) => {
-                    if tx.send(RunEvent::Line { text, stderr: false }).is_err() {
+                    if tx
+                        .send(RunEvent::Line {
+                            text,
+                            stderr: false,
+                        })
+                        .is_err()
+                    {
                         return;
                     }
                 }

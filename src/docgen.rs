@@ -255,7 +255,10 @@ fn format_function_sig(f: &FunctionDecl) -> String {
 fn generate_class_markdown(c: &ClassDecl, md: &mut String) {
     md.push_str(&format!("#### `{}`\n\n", c.name));
     if c.parent.is_some() || !c.interfaces.is_empty() {
-        md.push_str(&format!("- Parent: `{}`\n", c.parent.as_deref().unwrap_or("-")));
+        md.push_str(&format!(
+            "- Parent: `{}`\n",
+            c.parent.as_deref().unwrap_or("-")
+        ));
         if !c.interfaces.is_empty() {
             md.push_str(&format!(
                 "- Interfaces: {}\n",
@@ -268,7 +271,11 @@ fn generate_class_markdown(c: &ClassDecl, md: &mut String) {
         }
     }
     for f in &c.fields {
-        md.push_str(&format!("  - `{}` : {}\n", f.name, format_type(&f.field_type)));
+        md.push_str(&format!(
+            "  - `{}` : {}\n",
+            f.name,
+            format_type(&f.field_type)
+        ));
     }
     for m in &c.methods {
         let ret = m
@@ -308,7 +315,7 @@ fn generate_block_markdown(block: &Block, md: &mut String) {
 
 /// Convert Markdown to HTML using pulldown-cmark
 pub fn markdown_to_html(md: &str) -> String {
-    use pulldown_cmark::{html, Options, Parser};
+    use pulldown_cmark::{Options, Parser, html};
 
     let mut options = Options::empty();
     options.insert(Options::ENABLE_STRIKETHROUGH);
@@ -411,12 +418,9 @@ mod tests {
     #[test]
     fn test_generate_docs_from_source_program() {
         let source = "program Foo; begin end.";
-        let out = generate_docs_from_source(
-            source,
-            std::path::Path::new("foo.pas"),
-            DocFormat::Markdown,
-        )
-        .unwrap();
+        let out =
+            generate_docs_from_source(source, std::path::Path::new("foo.pas"), DocFormat::Markdown)
+                .unwrap();
         assert!(out.contains("# Program `Foo`"));
     }
 

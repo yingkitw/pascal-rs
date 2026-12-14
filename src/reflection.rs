@@ -43,7 +43,9 @@ pub fn is_type(value: &Value, expected: &str) -> bool {
     expected.eq_ignore_ascii_case(actual)
         || matches!(
             (value, expected.to_lowercase().as_str()),
-            (Value::Integer(_), "integer") | (Value::Real(_), "real") | (Value::Boolean(_), "boolean")
+            (Value::Integer(_), "integer")
+                | (Value::Real(_), "real")
+                | (Value::Boolean(_), "boolean")
         )
 }
 

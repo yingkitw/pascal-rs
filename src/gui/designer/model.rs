@@ -74,9 +74,7 @@ impl ControlKind {
             | ControlKind::Memo
             | ControlKind::ListBox
             | ControlKind::ComboBox => &["OnClick", "OnChange", "OnKeyPress"],
-            ControlKind::CheckBox | ControlKind::RadioButton => {
-                &["OnClick", "OnChange"]
-            }
+            ControlKind::CheckBox | ControlKind::RadioButton => &["OnClick", "OnChange"],
             _ => &["OnClick"],
         }
     }
@@ -141,24 +139,60 @@ impl PropValue {
 
 /// Geometry + behavior properties shared by every control.
 const COMMON_PROPS: &[PropSpec] = &[
-    PropSpec { name: "Left", kind: PropKind::Int, default: PropValue::Int(0) },
-    PropSpec { name: "Top", kind: PropKind::Int, default: PropValue::Int(0) },
-    PropSpec { name: "Width", kind: PropKind::Int, default: PropValue::Int(100) },
-    PropSpec { name: "Height", kind: PropKind::Int, default: PropValue::Int(30) },
-    PropSpec { name: "Enabled", kind: PropKind::Bool, default: PropValue::Bool(true) },
-    PropSpec { name: "Visible", kind: PropKind::Bool, default: PropValue::Bool(true) },
+    PropSpec {
+        name: "Left",
+        kind: PropKind::Int,
+        default: PropValue::Int(0),
+    },
+    PropSpec {
+        name: "Top",
+        kind: PropKind::Int,
+        default: PropValue::Int(0),
+    },
+    PropSpec {
+        name: "Width",
+        kind: PropKind::Int,
+        default: PropValue::Int(100),
+    },
+    PropSpec {
+        name: "Height",
+        kind: PropKind::Int,
+        default: PropValue::Int(30),
+    },
+    PropSpec {
+        name: "Enabled",
+        kind: PropKind::Bool,
+        default: PropValue::Bool(true),
+    },
+    PropSpec {
+        name: "Visible",
+        kind: PropKind::Bool,
+        default: PropValue::Bool(true),
+    },
 ];
 
 fn spec(name: &'static str, kind: PropKind, default: PropValue) -> PropSpec {
-    PropSpec { name, kind, default }
+    PropSpec {
+        name,
+        kind,
+        default,
+    }
 }
 
 /// Property specs for a control kind (common props first, then kind-specific).
 pub fn props_for(kind: ControlKind) -> Vec<PropSpec> {
     let mut v: Vec<PropSpec> = COMMON_PROPS.to_vec();
     match kind {
-        ControlKind::Button => v.push(spec("Caption", PropKind::Text, PropValue::Text("Button".into()))),
-        ControlKind::Label => v.push(spec("Caption", PropKind::Text, PropValue::Text("Label".into()))),
+        ControlKind::Button => v.push(spec(
+            "Caption",
+            PropKind::Text,
+            PropValue::Text("Button".into()),
+        )),
+        ControlKind::Label => v.push(spec(
+            "Caption",
+            PropKind::Text,
+            PropValue::Text("Label".into()),
+        )),
         ControlKind::Edit => {
             v.push(spec("Text", PropKind::Text, PropValue::Text(String::new())));
             v.push(spec("ReadOnly", PropKind::Bool, PropValue::Bool(false)));
@@ -170,21 +204,49 @@ pub fn props_for(kind: ControlKind) -> Vec<PropSpec> {
             v.push(spec("WordWrap", PropKind::Bool, PropValue::Bool(true)));
         }
         ControlKind::Panel => {
-            v.push(spec("Color", PropKind::Color, PropValue::Color("#d4d0c8".into())));
+            v.push(spec(
+                "Color",
+                PropKind::Color,
+                PropValue::Color("#d4d0c8".into()),
+            ));
         }
-        ControlKind::GroupBox => v.push(spec("Caption", PropKind::Text, PropValue::Text("Group".into()))),
+        ControlKind::GroupBox => v.push(spec(
+            "Caption",
+            PropKind::Text,
+            PropValue::Text("Group".into()),
+        )),
         ControlKind::CheckBox => {
-            v.push(spec("Caption", PropKind::Text, PropValue::Text("CheckBox".into())));
+            v.push(spec(
+                "Caption",
+                PropKind::Text,
+                PropValue::Text("CheckBox".into()),
+            ));
             v.push(spec("Checked", PropKind::Bool, PropValue::Bool(false)));
         }
         ControlKind::RadioButton => {
-            v.push(spec("Caption", PropKind::Text, PropValue::Text("RadioButton".into())));
+            v.push(spec(
+                "Caption",
+                PropKind::Text,
+                PropValue::Text("RadioButton".into()),
+            ));
             v.push(spec("Checked", PropKind::Bool, PropValue::Bool(false)));
         }
-        ControlKind::ListBox => v.push(spec("Items", PropKind::Text, PropValue::Text("Item1\nItem2\nItem3".into()))),
+        ControlKind::ListBox => v.push(spec(
+            "Items",
+            PropKind::Text,
+            PropValue::Text("Item1\nItem2\nItem3".into()),
+        )),
         ControlKind::ComboBox => {
-            v.push(spec("Items", PropKind::Text, PropValue::Text("Item1\nItem2\nItem3".into())));
-            v.push(spec("Style", PropKind::Enum(&["csDropDown", "csDropDownList"]), PropValue::Text("csDropDown".into())));
+            v.push(spec(
+                "Items",
+                PropKind::Text,
+                PropValue::Text("Item1\nItem2\nItem3".into()),
+            ));
+            v.push(spec(
+                "Style",
+                PropKind::Enum(&["csDropDown", "csDropDownList"]),
+                PropValue::Text("csDropDown".into()),
+            ));
         }
     }
     v
@@ -216,7 +278,12 @@ impl Control {
             }
             props.insert(spec.name.to_string(), value);
         }
-        Control { name, kind, props, events: BTreeMap::new() }
+        Control {
+            name,
+            kind,
+            props,
+            events: BTreeMap::new(),
+        }
     }
 
     /// Look up a property, falling back to the kind's spec default.
@@ -247,10 +314,18 @@ impl Control {
         self.prop(name).to_text()
     }
 
-    pub fn left(&self) -> i32 { self.int_prop("Left") }
-    pub fn top(&self) -> i32 { self.int_prop("Top") }
-    pub fn width(&self) -> i32 { self.int_prop("Width") }
-    pub fn height(&self) -> i32 { self.int_prop("Height") }
+    pub fn left(&self) -> i32 {
+        self.int_prop("Left")
+    }
+    pub fn top(&self) -> i32 {
+        self.int_prop("Top")
+    }
+    pub fn width(&self) -> i32 {
+        self.int_prop("Width")
+    }
+    pub fn height(&self) -> i32 {
+        self.int_prop("Height")
+    }
 
     /// Caption shown on buttons/labels/groups; falls back per kind.
     pub fn caption(&self) -> String {
@@ -273,14 +348,22 @@ pub struct FormModel {
 
 impl FormModel {
     pub fn new(name: impl Into<String>) -> FormModel {
-        FormModel { name: name.into(), width: 480, height: 320, controls: Vec::new() }
+        FormModel {
+            name: name.into(),
+            width: 480,
+            height: 320,
+            controls: Vec::new(),
+        }
     }
 
     /// Path of the sidecar file for a `.pas` source: `<stem>.form.json`.
     pub fn sidecar_path(pas_path: &Path) -> PathBuf {
         pas_path.with_file_name(format!(
             "{}.form.json",
-            pas_path.file_stem().and_then(|s| s.to_str()).unwrap_or("Form")
+            pas_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("Form")
         ))
     }
 
@@ -345,7 +428,12 @@ impl FormModel {
         if sanitized.is_empty() {
             return;
         }
-        if self.controls.iter().enumerate().any(|(i, c)| i != index && c.name == sanitized) {
+        if self
+            .controls
+            .iter()
+            .enumerate()
+            .any(|(i, c)| i != index && c.name == sanitized)
+        {
             return;
         }
         self.controls[index].name = sanitized;
@@ -424,11 +512,16 @@ mod tests {
         let mut form = FormModel::new("Form1");
         form.add_control(ControlKind::Button);
         form.controls[0].set_prop("Caption", PropValue::Text("OK".into()));
-        form.controls[0].events.insert("OnClick".into(), "Button1Click".into());
+        form.controls[0]
+            .events
+            .insert("OnClick".into(), "Button1Click".into());
         let json = serde_json::to_string(&form).unwrap();
         let back: FormModel = serde_json::from_str(&json).unwrap();
         assert_eq!(back.controls[0].name, "Button1");
         assert_eq!(back.controls[0].text_prop("Caption"), "OK");
-        assert_eq!(back.controls[0].events.get("OnClick").unwrap(), "Button1Click");
+        assert_eq!(
+            back.controls[0].events.get("OnClick").unwrap(),
+            "Button1Click"
+        );
     }
 }

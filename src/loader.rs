@@ -193,11 +193,12 @@ impl ModuleLoader {
         if let (Ok(ppu_path), Ok(src_path)) = (
             self.find_ppu_file(unit_name),
             self.find_unit_file(unit_name),
-        )
-            && let (Ok(ppu_meta), Ok(src_meta)) = (fs::metadata(&ppu_path), fs::metadata(&src_path))
-                && let (Ok(ppu_time), Ok(src_time)) = (ppu_meta.modified(), src_meta.modified()) {
-                    return ppu_time >= src_time;
-                }
+        ) && let (Ok(ppu_meta), Ok(src_meta)) =
+            (fs::metadata(&ppu_path), fs::metadata(&src_path))
+            && let (Ok(ppu_time), Ok(src_time)) = (ppu_meta.modified(), src_meta.modified())
+        {
+            return ppu_time >= src_time;
+        }
         false
     }
 }
@@ -221,10 +222,7 @@ pub trait AsyncModuleLoader: Send + Sync {
 
 #[cfg(feature = "tokio")]
 impl AsyncModuleLoader for ModuleLoader {
-    async fn load_unit_source_async(
-        &self,
-        unit_name: &str,
-    ) -> ModuleResult<(PathBuf, String)> {
+    async fn load_unit_source_async(&self, unit_name: &str) -> ModuleResult<(PathBuf, String)> {
         let path = self.find_unit_file(unit_name)?;
         let path_clone = path.clone();
         let name = unit_name.to_string();

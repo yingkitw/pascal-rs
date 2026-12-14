@@ -4,7 +4,7 @@
 
 use crate::ast::{Expr, Literal, Type};
 use crate::symbol_table::SymbolTable as LocalSymbolTable;
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 
 /// Type checker
 pub struct TypeChecker<'a> {
@@ -204,7 +204,10 @@ mod tests {
 
         assert_eq!(checker.literal_type(&Literal::Integer(42)), Type::Integer);
         assert_eq!(checker.literal_type(&Literal::Boolean(true)), Type::Boolean);
-        assert_eq!(checker.literal_type(&Literal::Real(std::f64::consts::PI)), Type::Real);
+        assert_eq!(
+            checker.literal_type(&Literal::Real(std::f64::consts::PI)),
+            Type::Real
+        );
     }
 
     #[test]

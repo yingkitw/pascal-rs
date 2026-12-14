@@ -1,9 +1,9 @@
 //! Example: Using parallel compilation via MCP Server
-//! 
+//!
 //! This example demonstrates how to use the MCP server interface
 //! for parallel compilation of Pascal modules.
 
-use pascal::{McpServer, McpServerBuilder, CompileRequest, StatusRequest};
+use pascal::{CompileRequest, McpServer, McpServerBuilder, StatusRequest};
 
 fn main() {
     println!("=== Pascal Compiler - MCP Server Examples ===\n");
@@ -11,7 +11,7 @@ fn main() {
     // Example 1: Create MCP server with default configuration
     println!("1. Creating MCP server with default configuration:");
     let server = McpServerBuilder::new().build();
-    
+
     let status = server.handle_status(StatusRequest {});
     println!("   Version: {}", status.version);
     println!("   Parallel enabled: {}", status.parallel_enabled);
@@ -37,7 +37,7 @@ fn main() {
         threads: 1,
         search_paths: vec!["./stdlib".to_string()],
     };
-    
+
     let response = server.handle_compile(request);
     println!("   Success: {}", response.success);
     println!("   Compiled: {:?}", response.compiled);
@@ -58,13 +58,13 @@ fn main() {
         threads: 4,
         search_paths: vec!["./stdlib".to_string()],
     };
-    
+
     let response = server.handle_compile(request);
     println!("   Success: {}", response.success);
     println!("   Compiled: {} modules", response.compiled.len());
     println!("   Errors: {}", response.errors.len());
     println!("   Duration: {}ms", response.duration_ms);
-    
+
     for error in &response.errors {
         println!("   Error in {}: {}", error.module, error.message);
     }
@@ -88,23 +88,23 @@ fn main() {
 
     // Example 7: Large batch compilation
     println!("7. Large batch compilation (parallel):");
-    let modules: Vec<String> = (1..=20)
-        .map(|i| format!("Module{}", i))
-        .collect();
-    
+    let modules: Vec<String> = (1..=20).map(|i| format!("Module{}", i)).collect();
+
     let request = CompileRequest {
         modules,
         parallel: true,
         threads: 8,
         search_paths: vec!["./lib".to_string()],
     };
-    
+
     let response = server.handle_compile(request);
     println!("   Compiled: {} modules", response.compiled.len());
     println!("   Errors: {}", response.errors.len());
     println!("   Duration: {}ms", response.duration_ms);
-    println!("   Throughput: {:.2} modules/sec", 
-        20.0 / (response.duration_ms as f64 / 1000.0));
+    println!(
+        "   Throughput: {:.2} modules/sec",
+        20.0 / (response.duration_ms as f64 / 1000.0)
+    );
     println!();
 
     println!("=== MCP Server Examples Complete ===");

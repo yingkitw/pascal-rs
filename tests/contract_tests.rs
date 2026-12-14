@@ -18,7 +18,9 @@ fn contract_lexer_parser_interpreter_pipeline() {
     let program = parser.parse_program().expect("parse should succeed");
 
     let mut interp = Interpreter::new(false);
-    interp.run_program(&program).expect("interpret should succeed");
+    interp
+        .run_program(&program)
+        .expect("interpret should succeed");
 }
 
 #[test]

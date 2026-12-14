@@ -1,9 +1,9 @@
 //! Statement parsing for the Pascal parser
 
+use crate::ParseError;
 use crate::ast::{Block, CaseBranch, ExceptClause, Expr, ForDirection, Stmt};
 use crate::parser::{ParseResult, Parser};
 use crate::tokens::Token;
-use crate::ParseError;
 
 impl<'a> Parser<'a> {
     /// Parse a statement
@@ -23,7 +23,7 @@ impl<'a> Parser<'a> {
                 self.advance();
                 let args = if self.check(Token::LeftParen) {
                     self.advance();
-                    
+
                     self.parse_argument_list()?
                 } else {
                     vec![]
@@ -96,7 +96,9 @@ impl<'a> Parser<'a> {
             } else if self.check(Token::Caret) {
                 // Pointer dereference lvalue: p^
                 self.advance();
-                target_expr = Expr::Dereference { expression: Box::new(target_expr) };
+                target_expr = Expr::Dereference {
+                    expression: Box::new(target_expr),
+                };
             } else {
                 break;
             }
@@ -123,7 +125,9 @@ impl<'a> Parser<'a> {
                     arguments: args,
                 }))
             } else {
-                Err(ParseError::UnexpectedToken("expected procedure name".to_string()))
+                Err(ParseError::UnexpectedToken(
+                    "expected procedure name".to_string(),
+                ))
             }
         } else {
             // Procedure call without arguments
@@ -133,7 +137,9 @@ impl<'a> Parser<'a> {
                     arguments: vec![],
                 }))
             } else {
-                Err(ParseError::UnexpectedToken("expected procedure name".to_string()))
+                Err(ParseError::UnexpectedToken(
+                    "expected procedure name".to_string(),
+                ))
             }
         }
     }

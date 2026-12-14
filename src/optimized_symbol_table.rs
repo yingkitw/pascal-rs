@@ -1,10 +1,10 @@
 //! Optimized symbol table for Pascal compiler
-//! 
+//!
 //! Provides high-performance symbol lookup with LRU caching,
 //! efficient data structures, and better memory management.
 
 use crate::ast::Type;
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use std::collections::{HashMap, hash_map::Entry};
 use std::rc::Rc;
 
@@ -39,9 +39,15 @@ impl SymbolFlags {
     /// Create new flags from individual properties
     pub fn new(is_parameter: bool, is_exported: bool, is_const: bool) -> Self {
         let mut bits = 0;
-        if is_parameter { bits |= 0b001; }
-        if is_exported { bits |= 0b010; }
-        if is_const { bits |= 0b100; }
+        if is_parameter {
+            bits |= 0b001;
+        }
+        if is_exported {
+            bits |= 0b010;
+        }
+        if is_const {
+            bits |= 0b100;
+        }
         Self { bits }
     }
 
@@ -136,8 +142,11 @@ impl OptimizedScope {
     /// Get memory usage estimate
     pub fn memory_usage(&self) -> usize {
         // Rough estimate: string names + symbol data
-        self.symbols.keys().map(|name| name.len() * std::mem::size_of::<u8>())
-            .sum::<usize>() + self.symbol_count * std::mem::size_of::<Symbol>()
+        self.symbols
+            .keys()
+            .map(|name| name.len() * std::mem::size_of::<u8>())
+            .sum::<usize>()
+            + self.symbol_count * std::mem::size_of::<Symbol>()
     }
 }
 
@@ -167,7 +176,7 @@ impl SymbolLRUCache {
                 self.access_order.remove(pos);
             }
             self.access_order.push(name.to_string());
-            
+
             Some((*scope_id, Rc::clone(symbol)))
         } else {
             None
@@ -178,10 +187,11 @@ impl SymbolLRUCache {
     pub fn put(&mut self, name: String, scope_id: usize, symbol: Rc<Symbol>) {
         // Evict LRU if cache is full
         if self.cache.len() >= self.capacity
-            && let Some(lru_name) = self.access_order.first() {
-                self.cache.remove(lru_name);
-                self.access_order.remove(0);
-            }
+            && let Some(lru_name) = self.access_order.first()
+        {
+            self.cache.remove(lru_name);
+            self.access_order.remove(0);
+        }
 
         self.cache.insert(name.clone(), (scope_id, symbol));
         self.access_order.push(name);
@@ -287,7 +297,7 @@ impl OptimizedSymbolTable {
     /// Create a new optimized symbol table
     pub fn new(cache_capacity: usize) -> Self {
         let global_scope = OptimizedScope::new(None, 1024); // Large capacity for global scope
-        
+
         Self {
             scopes: vec![global_scope],
             current_scope: 0,
@@ -306,7 +316,7 @@ impl OptimizedSymbolTable {
     pub fn enter_scope(&mut self) {
         let parent = self.current_scope;
         let new_scope = OptimizedScope::new(Some(parent), 256); // Default 256 symbols per scope
-        
+
         self.scopes.push(new_scope);
         self.current_scope = self.scopes.len() - 1;
     }
@@ -322,17 +332,17 @@ impl OptimizedSymbolTable {
 
         if self.scopes[self.current_scope].parent.is_some() {
             let parent_scope = self.scopes[self.current_scope].parent.unwrap();
-            
+
             // Remove the current scope from the vector
             self.scopes.remove(self.current_scope);
-            
+
             // Update current scope to parent (which might have shifted due to removal)
             self.current_scope = if parent_scope < self.scopes.len() {
                 parent_scope
             } else {
                 0 // Should not happen in valid hierarchy
             };
-            
+
             Ok(())
         } else {
             Err(anyhow!("Invalid scope hierarchy"))
@@ -341,7 +351,9 @@ impl OptimizedSymbolTable {
 
     /// Clear cache entries for a specific scope
     fn cache_clear_scope(&mut self, scope_id: usize) {
-        self.cache.cache.retain(|_, (cached_scope_id, _)| *cached_scope_id != scope_id);
+        self.cache
+            .cache
+            .retain(|_, (cached_scope_id, _)| *cached_scope_id != scope_id);
     }
 
     /// Add a symbol to the current scope
@@ -465,7 +477,8 @@ impl OptimizedSymbolTable {
         // Add to cache if found
         if let Some(ref symbol) = found_symbol {
             let scope_id = self.find_symbol_scope(name).unwrap_or(self.current_scope);
-            self.cache.put(name.to_string(), scope_id, Rc::clone(symbol));
+            self.cache
+                .put(name.to_string(), scope_id, Rc::clone(symbol));
         }
 
         found_symbol
@@ -474,7 +487,7 @@ impl OptimizedSymbolTable {
     /// Find the scope containing a symbol
     fn find_symbol_scope(&self, name: &str) -> Option<usize> {
         let mut scope_idx = self.current_scope;
-        
+
         loop {
             if self.scopes[scope_idx].symbols.contains_key(name) {
                 return Some(scope_idx);
@@ -487,9 +500,10 @@ impl OptimizedSymbolTable {
     /// Look up a function signature with caching
     pub fn lookup_function(&mut self, name: &str) -> Option<FunctionSignature> {
         if let Some(symbol) = self.lookup_symbol(name)
-            && let Some(ref sig) = symbol.function_signature {
-                return Some(sig.clone());
-            }
+            && let Some(ref sig) = symbol.function_signature
+        {
+            return Some(sig.clone());
+        }
         None
     }
 
@@ -503,7 +517,11 @@ impl OptimizedSymbolTable {
                 crate::ast::SimpleType::Char => 1,
                 crate::ast::SimpleType::String => 8, // Pointer
             },
-            Type::Array { index_type: _, element_type, range } => {
+            Type::Array {
+                index_type: _,
+                element_type,
+                range,
+            } => {
                 let element_size = self.get_type_size(element_type.as_ref());
                 // Calculate array size based on range or default size
                 if let Some((start, end)) = range {
@@ -512,10 +530,11 @@ impl OptimizedSymbolTable {
                     // Default size for arrays without explicit range
                     (256 * element_size as i64) as i32
                 }
-            },
-            Type::Record { fields, .. } => {
-                fields.iter().map(|f| self.get_type_size(f.1.as_ref())).sum()
-            },
+            }
+            Type::Record { fields, .. } => fields
+                .iter()
+                .map(|f| self.get_type_size(f.1.as_ref()))
+                .sum(),
             _ => 8, // Default pointer size
         }
     }
@@ -547,12 +566,15 @@ impl OptimizedSymbolTable {
 
     /// Get memory usage statistics
     pub fn memory_usage(&self) -> MemoryUsage {
-        let total_scope_memory = self.scopes.iter()
-            .map(|scope| scope.memory_usage())
-            .sum();
-        
-        let cache_memory = self.cache.cache.iter()
-            .map(|(name, (_, _symbol))| name.len() * std::mem::size_of::<u8>() + std::mem::size_of::<Symbol>())
+        let total_scope_memory = self.scopes.iter().map(|scope| scope.memory_usage()).sum();
+
+        let cache_memory = self
+            .cache
+            .cache
+            .iter()
+            .map(|(name, (_, _symbol))| {
+                name.len() * std::mem::size_of::<u8>() + std::mem::size_of::<Symbol>()
+            })
             .sum();
 
         MemoryUsage {
@@ -575,7 +597,7 @@ impl OptimizedSymbolTable {
         // Remove least recently used items if cache is over 80% capacity
         if self.cache.cache.len() * 100 / self.cache.capacity > 80 {
             let items_to_remove = self.cache.cache.len() / 10; // Remove 10% of items
-            
+
             for _ in 0..items_to_remove {
                 if let Some(lru_name) = self.cache.access_order.first() {
                     self.cache.cache.remove(lru_name);
@@ -617,22 +639,13 @@ impl SymbolTableBuilder {
     }
 
     /// Add a variable
-    pub fn add_variable(
-        mut self,
-        name: String,
-        typ: Type,
-        is_exported: bool,
-    ) -> Result<Self> {
+    pub fn add_variable(mut self, name: String, typ: Type, is_exported: bool) -> Result<Self> {
         self.table.add_symbol(name, typ, false, is_exported)?;
         Ok(self)
     }
 
     /// Add a parameter
-    pub fn add_parameter(
-        mut self,
-        name: String,
-        typ: Type,
-    ) -> Result<Self> {
+    pub fn add_parameter(mut self, name: String, typ: Type) -> Result<Self> {
         self.table.add_symbol(name, typ, true, false)?;
         Ok(self)
     }
@@ -648,7 +661,12 @@ impl SymbolTableBuilder {
         is_exported: bool,
     ) -> Result<Self> {
         self.table.add_function(
-            name, parameters, return_type, is_external, external_name, is_exported
+            name,
+            parameters,
+            return_type,
+            is_external,
+            external_name,
+            is_exported,
         )?;
         Ok(self)
     }
@@ -691,11 +709,11 @@ mod tests {
     #[test]
     fn test_scope_management() {
         let mut table = OptimizedSymbolTable::new(100);
-        
+
         table.enter_scope();
         assert_eq!(table.scopes.len(), 2);
         assert_eq!(table.current_scope, 1);
-        
+
         table.exit_scope().unwrap();
         assert_eq!(table.scopes.len(), 1);
         assert_eq!(table.current_scope, 0);
@@ -704,14 +722,14 @@ mod tests {
     #[test]
     fn test_symbol_addition() {
         let mut table = OptimizedSymbolTable::new(100);
-        
+
         let result = table.add_symbol(
             "x".to_string(),
             Type::Simple(crate::ast::SimpleType::Integer),
             false,
             false,
         );
-        
+
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), 8); // Default offset
     }
@@ -719,14 +737,16 @@ mod tests {
     #[test]
     fn test_symbol_lookup() {
         let mut table = OptimizedSymbolTable::new(100);
-        
-        table.add_symbol(
-            "x".to_string(),
-            Type::Simple(crate::ast::SimpleType::Integer),
-            false,
-            false,
-        ).unwrap();
-        
+
+        table
+            .add_symbol(
+                "x".to_string(),
+                Type::Simple(crate::ast::SimpleType::Integer),
+                false,
+                false,
+            )
+            .unwrap();
+
         let symbol = table.lookup_symbol("x");
         assert!(symbol.is_some());
         assert_eq!(symbol.unwrap().name, "x");
@@ -735,15 +755,29 @@ mod tests {
     #[test]
     fn test_cache_functionality() {
         let mut table = OptimizedSymbolTable::new(2);
-        
+
         // Add some symbols
-        table.add_symbol("a".to_string(), Type::Simple(crate::ast::SimpleType::Integer), false, false).unwrap();
-        table.add_symbol("b".to_string(), Type::Simple(crate::ast::SimpleType::Integer), false, false).unwrap();
-        
+        table
+            .add_symbol(
+                "a".to_string(),
+                Type::Simple(crate::ast::SimpleType::Integer),
+                false,
+                false,
+            )
+            .unwrap();
+        table
+            .add_symbol(
+                "b".to_string(),
+                Type::Simple(crate::ast::SimpleType::Integer),
+                false,
+                false,
+            )
+            .unwrap();
+
         // Access symbols to populate cache
         table.lookup_symbol("a");
         table.lookup_symbol("b");
-        
+
         let stats = table.cache_stats();
         assert_eq!(stats.capacity, 2);
         assert_eq!(stats.size, 2);
@@ -760,12 +794,16 @@ mod tests {
     #[test]
     fn test_builder_pattern() {
         let mut table = SymbolTableBuilder::new()
-            .add_variable("x".to_string(), Type::Simple(crate::ast::SimpleType::Integer), false)
+            .add_variable(
+                "x".to_string(),
+                Type::Simple(crate::ast::SimpleType::Integer),
+                false,
+            )
             .unwrap()
             .add_parameter("y".to_string(), Type::Simple(crate::ast::SimpleType::Real))
             .unwrap()
             .build();
-        
+
         assert!(table.lookup_symbol("x").is_some());
         assert!(table.lookup_symbol("y").is_some());
     }

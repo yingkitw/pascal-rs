@@ -550,7 +550,11 @@ impl fmt::Display for Type {
             Type::String => write!(f, "string"),
             Type::WideString => write!(f, "widestring"),
             Type::Alias { name, target_type } => write!(f, "{} = {}", name, target_type),
-            Type::Array { index_type: _, element_type, range } => {
+            Type::Array {
+                index_type: _,
+                element_type,
+                range,
+            } => {
                 if let Some((start, end)) = range {
                     write!(f, "array[{}..{}] of {}", start, end, element_type)
                 } else {
@@ -569,11 +573,9 @@ impl fmt::Display for Type {
             }
             Type::Enum { values } => write!(f, "({})", values.join(", ")),
             Type::Set { base_type } => write!(f, "set of {}", base_type),
-            Type::File { element_type } => {
-                match element_type {
-                    Some(typ) => write!(f, "file of {}", typ),
-                    None => write!(f, "file"),
-                }
+            Type::File { element_type } => match element_type {
+                Some(typ) => write!(f, "file of {}", typ),
+                None => write!(f, "file"),
             },
             Type::Pointer(_) => write!(f, "pointer"),
             Type::Generic { name, .. } => write!(f, "generic {}", name),

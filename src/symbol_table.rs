@@ -34,8 +34,7 @@ impl SymbolTable {
         is_parameter: bool,
         is_exported: bool,
     ) -> Result<i32> {
-        self.inner
-            .add_symbol(name, typ, is_parameter, is_exported)
+        self.inner.add_symbol(name, typ, is_parameter, is_exported)
     }
 
     pub fn add_function(
@@ -149,10 +148,17 @@ mod tests {
     fn test_constants() {
         let mut table = SymbolTable::new();
         table
-            .add_const("PI".to_string(), Type::Real, ConstValue::Real(std::f64::consts::PI))
+            .add_const(
+                "PI".to_string(),
+                Type::Real,
+                ConstValue::Real(std::f64::consts::PI),
+            )
             .unwrap();
         let symbol = table.lookup("PI").unwrap();
         assert!(symbol.is_const());
-        assert_eq!(symbol.const_value, Some(ConstValue::Real(std::f64::consts::PI)));
+        assert_eq!(
+            symbol.const_value,
+            Some(ConstValue::Real(std::f64::consts::PI))
+        );
     }
 }

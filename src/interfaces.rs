@@ -50,17 +50,14 @@ fn class_has_method(
     classes: &HashMap<String, ClassDecl>,
 ) -> bool {
     let lower = method_name.to_lowercase();
-    if class
-        .methods
-        .iter()
-        .any(|m| m.name.to_lowercase() == lower)
-    {
+    if class.methods.iter().any(|m| m.name.to_lowercase() == lower) {
         return true;
     }
     if let Some(parent_name) = &class.parent
-        && let Some(parent) = classes.get(&parent_name.to_lowercase()) {
-            return class_has_method(parent, method_name, classes);
-        }
+        && let Some(parent) = classes.get(&parent_name.to_lowercase())
+    {
+        return class_has_method(parent, method_name, classes);
+    }
     false
 }
 

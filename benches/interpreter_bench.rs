@@ -1,4 +1,4 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, black_box, criterion_group, criterion_main};
 use pascal::ast::{Block, Program, Stmt};
 use pascal::interpreter::Interpreter;
 

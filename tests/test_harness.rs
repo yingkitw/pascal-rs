@@ -1,5 +1,5 @@
 //! Comprehensive test harness and validation for Pascal compiler improvements
-//! 
+//!
 //! This module provides:
 //! - Test configuration and setup
 //! - Benchmark comparisons
@@ -115,7 +115,13 @@ pub struct BenchmarkResult {
 }
 
 impl BenchmarkResult {
-    pub fn new(operation: String, iterations: usize, total_time_ms: u64, min_time_ms: u64, max_time_ms: u64) -> Self {
+    pub fn new(
+        operation: String,
+        iterations: usize,
+        total_time_ms: u64,
+        min_time_ms: u64,
+        max_time_ms: u64,
+    ) -> Self {
         Self {
             operation,
             iterations,
@@ -153,27 +159,42 @@ impl TestRunner {
     }
 
     pub fn add_default_configs(self) -> Self {
-        self.add_config(TestConfig::new(
-            "unit_validation".to_string(),
-            "Unit tests for individual components".to_string(),
-        ).with_iterations(1))
-        .add_config(TestConfig::new(
-            "integration_validation".to_string(),
-            "Integration tests for component interactions".to_string(),
-        ).with_iterations(3))
-        .add_config(TestConfig::new(
-            "performance_validation".to_string(),
-            "Performance benchmarks and scalability tests".to_string(),
-        ).with_iterations(5))
-        .add_config(TestConfig::new(
-            "error_handling_validation".to_string(),
-            "Error handling and recovery tests".to_string(),
-        ).with_iterations(10))
+        self.add_config(
+            TestConfig::new(
+                "unit_validation".to_string(),
+                "Unit tests for individual components".to_string(),
+            )
+            .with_iterations(1),
+        )
+        .add_config(
+            TestConfig::new(
+                "integration_validation".to_string(),
+                "Integration tests for component interactions".to_string(),
+            )
+            .with_iterations(3),
+        )
+        .add_config(
+            TestConfig::new(
+                "performance_validation".to_string(),
+                "Performance benchmarks and scalability tests".to_string(),
+            )
+            .with_iterations(5),
+        )
+        .add_config(
+            TestConfig::new(
+                "error_handling_validation".to_string(),
+                "Error handling and recovery tests".to_string(),
+            )
+            .with_iterations(10),
+        )
     }
 
     pub fn run_all_tests(&mut self) -> Vec<TestResults> {
         for config in &self.configs {
-            println!("Running test config: {} - {}", config.name, config.description);
+            println!(
+                "Running test config: {} - {}",
+                config.name, config.description
+            );
             let result = self.run_test_config(config);
             self.results.push(result);
         }
@@ -188,39 +209,43 @@ impl TestRunner {
         match config.name.as_str() {
             "unit_validation" => {
                 results = self.run_unit_tests(config);
-            },
+            }
             "integration_validation" => {
                 results = self.run_integration_tests(config);
-            },
+            }
             "performance_validation" => {
                 results = self.run_performance_tests(config);
-            },
+            }
             "error_handling_validation" => {
                 results = self.run_error_handling_tests(config);
-            },
+            }
             _ => {
                 results.add_result(false, Some(format!("Unknown test config: {}", config.name)));
             }
         }
 
         results.execution_time_ms = start_time.elapsed().as_millis() as u64;
-        
+
         if config.enable_memory_analysis {
             results.memory_usage_bytes = self.get_memory_usage();
         }
 
         // Print summary
         println!("Test Config: {}", config.name);
-        println!("  Total: {}, Passed: {}, Failed: {}", 
-                 results.total_tests, results.passed_tests, results.failed_tests);
+        println!(
+            "  Total: {}, Passed: {}, Failed: {}",
+            results.total_tests, results.passed_tests, results.failed_tests
+        );
         println!("  Success Rate: {:.2}%", results.success_rate());
         println!("  Execution Time: {} ms", results.execution_time_ms);
-        
+
         if config.enable_benchmarks {
             println!("  Benchmarks:");
             for benchmark in &results.benchmark_results {
-                println!("    {}: {:.2} ms avg ({} iterations)", 
-                         benchmark.operation, benchmark.avg_time_ms, benchmark.iterations);
+                println!(
+                    "    {}: {:.2} ms avg ({} iterations)",
+                    benchmark.operation, benchmark.avg_time_ms, benchmark.iterations
+                );
             }
         }
 
@@ -229,15 +254,15 @@ impl TestRunner {
 
     fn run_unit_tests(&self, config: &TestConfig) -> TestResults {
         let mut results = TestResults::new(config.name.clone());
-        
+
         // Test 1: Modular interpreter creation
         let start = Instant::now();
         let result = self::unit_tests::test_modular_interpreter_creation();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "modular_interpreter_creation".to_string(),
@@ -248,17 +273,20 @@ impl TestRunner {
                 ));
             }
         } else {
-            results.add_result(false, Some("Failed to create modular interpreter".to_string()));
+            results.add_result(
+                false,
+                Some("Failed to create modular interpreter".to_string()),
+            );
         }
 
         // Test 2: Enhanced error handling
         let start = Instant::now();
         let result = self::error_handling_tests::test_enhanced_error_reporting();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "enhanced_error_reporting".to_string(),
@@ -269,17 +297,20 @@ impl TestRunner {
                 ));
             }
         } else {
-            results.add_result(false, Some("Failed enhanced error reporting test".to_string()));
+            results.add_result(
+                false,
+                Some("Failed enhanced error reporting test".to_string()),
+            );
         }
 
         // Test 3: Parser recovery
         let start = Instant::now();
         let result = self::parser_recovery_tests::test_parser_error_recovery();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "parser_error_recovery".to_string(),
@@ -298,15 +329,15 @@ impl TestRunner {
 
     fn run_integration_tests(&self, config: &TestConfig) -> TestResults {
         let mut results = TestResults::new(config.name.clone());
-        
+
         // Test 1: Complete compilation workflow
         let start = Instant::now();
         let result = self::integration_tests::test_complete_compilation_workflow();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "complete_compilation_workflow".to_string(),
@@ -317,17 +348,20 @@ impl TestRunner {
                 ));
             }
         } else {
-            results.add_result(false, Some("Failed complete compilation workflow test".to_string()));
+            results.add_result(
+                false,
+                Some("Failed complete compilation workflow test".to_string()),
+            );
         }
 
         // Test 2: Component integration
         let start = Instant::now();
         let result = self::integration_tests::test_component_integration();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "component_integration".to_string(),
@@ -346,15 +380,15 @@ impl TestRunner {
 
     fn run_performance_tests(&self, config: &TestConfig) -> TestResults {
         let mut results = TestResults::new(config.name.clone());
-        
+
         // Test 1: Symbol table performance
         let start = Instant::now();
         let result = self::performance_tests::test_symbol_table_performance();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "symbol_table_performance".to_string(),
@@ -365,17 +399,20 @@ impl TestRunner {
                 ));
             }
         } else {
-            results.add_result(false, Some("Failed symbol table performance test".to_string()));
+            results.add_result(
+                false,
+                Some("Failed symbol table performance test".to_string()),
+            );
         }
 
         // Test 2: Optimization pipeline performance
         let start = Instant::now();
         let result = self::performance_tests::test_optimization_pipeline_performance();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "optimization_pipeline_performance".to_string(),
@@ -386,7 +423,10 @@ impl TestRunner {
                 ));
             }
         } else {
-            results.add_result(false, Some("Failed optimization pipeline performance test".to_string()));
+            results.add_result(
+                false,
+                Some("Failed optimization pipeline performance test".to_string()),
+            );
         }
 
         results
@@ -394,15 +434,15 @@ impl TestRunner {
 
     fn run_error_handling_tests(&self, config: &TestConfig) -> TestResults {
         let mut results = TestResults::new(config.name.clone());
-        
+
         // Test 1: Error recovery scenarios
         let start = Instant::now();
         let result = self::error_handling_tests::test_error_recovery_scenarios();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "error_recovery_scenarios".to_string(),
@@ -413,17 +453,20 @@ impl TestRunner {
                 ));
             }
         } else {
-            results.add_result(false, Some("Failed error recovery scenarios test".to_string()));
+            results.add_result(
+                false,
+                Some("Failed error recovery scenarios test".to_string()),
+            );
         }
 
         // Test 2: Error reporting performance
         let start = Instant::now();
         let result = self::error_handling_tests::test_error_reporting_performance();
         let duration = start.elapsed();
-        
+
         if result {
             results.add_result(true, None);
-            
+
             if config.enable_benchmarks {
                 results.add_benchmark(BenchmarkResult::new(
                     "error_reporting_performance".to_string(),
@@ -434,7 +477,10 @@ impl TestRunner {
                 ));
             }
         } else {
-            results.add_result(false, Some("Failed error reporting performance test".to_string()));
+            results.add_result(
+                false,
+                Some("Failed error reporting performance test".to_string()),
+            );
         }
 
         results
@@ -451,31 +497,33 @@ impl TestRunner {
 mod unit_tests {
     pub fn test_modular_interpreter_creation() -> bool {
         // Test that all interpreter modules can be created
-        use pascal::interpreter::{RuntimeEnvironment, ScopeManager, FunctionRegistry};
-        
+        use pascal::interpreter::{FunctionRegistry, RuntimeEnvironment, ScopeManager};
+
         let runtime = RuntimeEnvironment::new(false);
         let scope_manager = ScopeManager::new(false);
         let function_registry = FunctionRegistry::new();
-        
-        !runtime.is_verbose() && scope_manager.stack_depth() == 0 && function_registry.function_names().is_empty()
+
+        !runtime.is_verbose()
+            && scope_manager.stack_depth() == 0
+            && function_registry.function_names().is_empty()
     }
 }
 
 mod error_handling_tests {
     pub fn test_enhanced_error_reporting() -> bool {
         use pascal::enhanced_error::{ErrorReporter, SourceLocation};
-        
+
         let mut reporter = ErrorReporter::new();
         let location = SourceLocation::new(0, 1, 1, 0, 0);
-        
+
         let error = pascal::enhanced_error::CompilerError::syntax_error(
             location,
             "Test error".to_string(),
             vec!["begin".to_string()],
         );
-        
+
         reporter.report_error(error);
-        
+
         reporter.error_count() == 1 && !reporter.has_errors() // !has_errors() because it has errors
     }
 
@@ -487,9 +535,9 @@ mod error_handling_tests {
     pub fn test_error_reporting_performance() -> bool {
         // Test error reporting performance
         use pascal::enhanced_error::ErrorReporter;
-        
+
         let mut reporter = ErrorReporter::new();
-        
+
         for i in 0..1000 {
             let location = pascal::enhanced_error::SourceLocation::new(0, 1, 1, 0, 0);
             let error = pascal::enhanced_error::CompilerError::semantic_error(
@@ -499,7 +547,7 @@ mod error_handling_tests {
             );
             reporter.report_error(error);
         }
-        
+
         reporter.error_count() == 1000
     }
 }
@@ -538,43 +586,54 @@ mod performance_tests {
 /// Generate comprehensive test report
 pub fn generate_test_report(results: &[TestResults]) -> String {
     let mut report = String::new();
-    
+
     report.push_str("=== Comprehensive Test Report ===\n\n");
-    
+
     for result in results {
         report.push_str(&format!("Test Configuration: {}\n", result.test_name));
-        report.push_str(&format!("Description: {}\n", "Comprehensive validation tests"));
+        report.push_str(&format!(
+            "Description: {}\n",
+            "Comprehensive validation tests"
+        ));
         report.push_str(&format!("Total Tests: {}\n", result.total_tests));
         report.push_str(&format!("Passed: {}\n", result.passed_tests));
         report.push_str(&format!("Failed: {}\n", result.failed_tests));
         report.push_str(&format!("Success Rate: {:.2}%\n", result.success_rate()));
-        report.push_str(&format!("Execution Time: {} ms\n", result.execution_time_ms));
-        report.push_str(&format!("Memory Usage: {} bytes\n", result.memory_usage_bytes));
-        
+        report.push_str(&format!(
+            "Execution Time: {} ms\n",
+            result.execution_time_ms
+        ));
+        report.push_str(&format!(
+            "Memory Usage: {} bytes\n",
+            result.memory_usage_bytes
+        ));
+
         if !result.benchmark_results.is_empty() {
             report.push_str("\nBenchmark Results:\n");
             for benchmark in &result.benchmark_results {
-                report.push_str(&format!("  {}: {:.2} ms avg ({} iterations)\n", 
-                                         benchmark.operation, benchmark.avg_time_ms, benchmark.iterations));
+                report.push_str(&format!(
+                    "  {}: {:.2} ms avg ({} iterations)\n",
+                    benchmark.operation, benchmark.avg_time_ms, benchmark.iterations
+                ));
             }
         }
-        
+
         if !result.error_details.is_empty() {
             report.push_str("\nError Details:\n");
             for error in &result.error_details {
                 report.push_str(&format!("  - {}\n", error));
             }
         }
-        
+
         if result.has_errors() {
             report.push_str("\n❌ TESTS FAILED\n");
         } else {
             report.push_str("\n✅ ALL TESTS PASSED\n");
         }
-        
+
         report.push('\n');
     }
-    
+
     // Overall summary
     let total_tests: usize = results.iter().map(|r| r.total_tests).sum();
     let total_passed: usize = results.iter().map(|r| r.passed_tests).sum();
@@ -584,31 +643,41 @@ pub fn generate_test_report(results: &[TestResults]) -> String {
     } else {
         0.0
     };
-    
+
     report.push_str("=== Overall Summary ===\n");
-    report.push_str(&format!("Total Tests Across All Configurations: {}\n", total_tests));
+    report.push_str(&format!(
+        "Total Tests Across All Configurations: {}\n",
+        total_tests
+    ));
     report.push_str(&format!("Total Passed: {}\n", total_passed));
     report.push_str(&format!("Total Failed: {}\n", total_failed));
-    report.push_str(&format!("Overall Success Rate: {:.2}%\n", overall_success_rate));
-    
+    report.push_str(&format!(
+        "Overall Success Rate: {:.2}%\n",
+        overall_success_rate
+    ));
+
     if total_failed == 0 {
         report.push_str("\n🎉 ALL TESTS PASSED - All capabilities validated successfully!\n");
     } else {
-        report.push_str(&format!("\n⚠️  {} tests failed - Some issues need attention.\n", total_failed));
+        report.push_str(&format!(
+            "\n⚠️  {} tests failed - Some issues need attention.\n",
+            total_failed
+        ));
     }
-    
+
     report
 }
 
 /// Quick validation function for specific capabilities
 pub fn validate_capabilities() -> TestResults {
-    let mut runner = TestRunner::new()
-        .add_default_configs()
-        .add_config(TestConfig::new(
+    let mut runner = TestRunner::new().add_default_configs().add_config(
+        TestConfig::new(
             "quick_validation".to_string(),
             "Quick validation of key capabilities".to_string(),
-        ).with_iterations(1));
-    
+        )
+        .with_iterations(1),
+    );
+
     let results = runner.run_all_tests();
     results[0].clone() // Return the quick validation result
 }
@@ -628,11 +697,11 @@ mod test_harness_tests {
     #[test]
     fn test_test_results_calculation() {
         let mut results = TestResults::new("test".to_string());
-        
+
         results.add_result(true, None);
         results.add_result(true, None);
         results.add_result(false, Some("Test error".to_string()));
-        
+
         assert_eq!(results.total_tests, 3);
         assert_eq!(results.passed_tests, 2);
         assert_eq!(results.failed_tests, 1);
@@ -642,14 +711,8 @@ mod test_harness_tests {
 
     #[test]
     fn test_benchmark_result_creation() {
-        let benchmark = BenchmarkResult::new(
-            "test_operation".to_string(),
-            10,
-            100,
-            8,
-            15,
-        );
-        
+        let benchmark = BenchmarkResult::new("test_operation".to_string(), 10, 100, 8, 15);
+
         assert_eq!(benchmark.operation, "test_operation");
         assert_eq!(benchmark.iterations, 10);
         assert_eq!(benchmark.total_time_ms, 100);
@@ -668,21 +731,21 @@ mod test_harness_tests {
     #[test]
     fn test_generate_test_report() {
         let mut results = Vec::new();
-        
+
         let mut result1 = TestResults::new("test1".to_string());
         result1.add_result(true, None);
         result1.add_result(true, None);
         result1.execution_time_ms = 1000;
         results.push(result1);
-        
+
         let mut result2 = TestResults::new("test2".to_string());
         result2.add_result(true, None);
         result2.add_result(false, Some("Error".to_string()));
         result2.execution_time_ms = 2000;
         results.push(result2);
-        
+
         let report = generate_test_report(&results);
-        
+
         assert!(report.contains("test1"));
         assert!(report.contains("test2"));
         assert!(report.contains("Total Tests Across All Configurations: 4"));
