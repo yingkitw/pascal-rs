@@ -1,7 +1,6 @@
 { Example 05: Object Pascal Classes - Inheritance and Methods }
-{ Note: Class support works at the AST/interpreter level.
-  This example demonstrates the concepts; full source-level class
-  parsing with inline method bodies is a future enhancement. }
+{ Demonstrates class-like behavior with functions; see example 12 for
+  real class declarations with inline method bodies. }
 program Classes;
 var
   x, y, w, h, area: integer;

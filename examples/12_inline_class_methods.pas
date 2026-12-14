@@ -1,10 +1,9 @@
 { Example 12: Object Pascal class with inline method bodies }
-{ Demonstrates that the parser accepts inline method bodies inside class
-  declarations. Method invocation (obj.Method()) is not yet implemented in
-  the interpreter — see TODO.md "Future Work > Language Features > Inline
-  class method bodies in parser with lambda capture" and the "Wiring &
-  ergonomics" note about interpreter method dispatch. }
+{ Demonstrates interpreter dispatch for inline class method bodies:
+  constructors invoked via the class name, instance method calls,
+  unqualified field access, and `self.` explicit access. }
 program InlineClassMethods;
+
 type
   TCounter = class
     Value: integer;
@@ -30,8 +29,8 @@ type
     Width, Height: integer;
     constructor Create(w, h: integer);
     begin
-      Width := w;
-      Height := h;
+      self.Width := w;
+      self.Height := h;
     end;
     function Area: integer;
     begin
@@ -42,7 +41,17 @@ type
       IsSquare := Width = Height;
     end;
   end;
+
+var
+  c: TCounter;
+  r: TRect;
 begin
-  writeln('Classes parsed with inline method bodies.');
-  writeln('Method invocation requires interpreter support — see TODO.md.');
+  c := TCounter.Init;
+  c.Increment;
+  c.Increment;
+  c.Add(3);
+  writeln('counter = ', c.Current);
+
+  r := TRect.Create(4, 4);
+  writeln('area = ', r.Area, ', square = ', r.IsSquare);
 end.

@@ -18,7 +18,7 @@ pub use functions::*;
 mod builtins;
 pub use builtins::*;
 
-use crate::ast::{Block, Expr, ForDirection, Literal, Program, Stmt, ClassDecl, Type, SimpleType};
+use crate::ast::{Block, Expr, ForDirection, Literal, MethodDecl, Program, Stmt, ClassDecl, Type, SimpleType};
 use crate::advanced_types::{GenericTypeDefinition, OperatorRegistry, OperatorOverload, OverloadableOperator};
 use anyhow::Result;
 use std::collections::HashMap;
@@ -46,6 +46,9 @@ pub struct Interpreter {
     next_heap_id: usize,
     /// Registered operator overloads (keyed by operator + operand types).
     operator_registry: OperatorRegistry,
+    /// Stack of receiver objects for active method invocations (innermost last).
+    /// Unqualified field reads/writes inside a method body resolve against the top.
+    method_self: Vec<Value>,
     pub debug_breakpoint_check: Option<DebugBreakpointCheck>,
     pub debug_breakpoint_handler: Option<DebugBreakpointHandler>,
 }
@@ -66,6 +69,7 @@ impl Interpreter {
             heap: HashMap::new(),
             next_heap_id: 0,
             operator_registry: OperatorRegistry::new(),
+            method_self: Vec::new(),
             debug_breakpoint_check: None,
             debug_breakpoint_handler: None,
         }
@@ -79,17 +83,71 @@ impl Interpreter {
         id
     }
 
-    /// Read a variable, supporting dotted record/object field access (e.g. `a.b.c`).
+    /// Read a variable, supporting dotted record/object field access (e.g. `a.b.c`)
+    /// and parameterless method calls (e.g. `obj.Current`).
     fn eval_variable(&mut self, name: &str) -> Result<Value> {
-        if let Some((base, rest)) = name.split_once('.') {
-            let base_val = self.runtime.get_variable_value(base).ok_or_else(|| anyhow::anyhow!("Undefined variable: {}", base))?;
-            return Ok(Self::read_field_path(&base_val, rest));
+        if let Some((recv, member)) = name.rsplit_once('.') {
+            let recv_val = match self.eval_variable(recv) {
+                Ok(v) => v,
+                Err(e) => {
+                    // `ClassName.Constructor` used as a value (no argument list).
+                    if let Some(class) = self.find_class(recv) {
+                        let class_name = class.name.clone();
+                        let method = self.find_method(&class_name, member).ok_or_else(|| {
+                            anyhow::anyhow!("Class '{}' has no member '{}'", class_name, member)
+                        })?;
+                        if method.is_constructor {
+                            return self.instantiate_class(&class_name, &method, &[]);
+                        }
+                        return Err(anyhow::anyhow!(
+                            "Class method '{}' on '{}' requires an instance",
+                            member, recv
+                        ));
+                    }
+                    return Err(e);
+                }
+            };
+            // `obj.Method` with no argument list: dispatch when `member` is a
+            // method and not a field of the receiver object.
+            if let Value::Object { class_name, fields, .. } = &recv_val
+                && !fields.contains_key(&member.to_lowercase())
+                && let Some(method) = self.find_method(class_name, member)
+                && method.block.is_some()
+            {
+                let (result, _) =
+                    self.invoke_method(recv_val.clone(), &method, &[], Some(recv))?;
+                return Ok(result);
+            }
+            return Ok(Self::read_field_path(&recv_val, member));
         }
         if let Some(val) = self.runtime.get_variable_value(name) {
-            Ok(val)
-        } else {
-            Err(anyhow::anyhow!("Undefined variable: {}", name))
+            return Ok(val);
         }
+        if name.eq_ignore_ascii_case("self") {
+            return self
+                .method_self
+                .last()
+                .cloned()
+                .ok_or_else(|| anyhow::anyhow!("'self' used outside a method body"));
+        }
+        // Unqualified field read inside a method body.
+        if let Some(Value::Object { fields, .. }) = self.method_self.last()
+            && let Some(v) = fields.get(&name.to_lowercase())
+        {
+            return Ok(v.clone());
+        }
+        // Unqualified parameterless method call inside a method body (implicit self).
+        if let Some(Value::Object { class_name, .. }) = self.method_self.last() {
+            let class_name = class_name.clone();
+            if let Some(method) = self.find_method(&class_name, name)
+                && method.block.is_some()
+            {
+                let obj = self.method_self.last().cloned().unwrap_or(Value::Nil);
+                let (result, _) = self.invoke_method(obj, &method, &[], Some("self"))?;
+                return Ok(result);
+            }
+        }
+        Err(anyhow::anyhow!("Undefined variable: {}", name))
     }
 
     /// Walk a dotted field path under a record/object value.
@@ -109,9 +167,32 @@ impl Interpreter {
     /// Assign to a variable or a dotted record/object field path (e.g. `a.b := ...`).
     fn assign_variable(&mut self, name: &str, value: Value) -> Result<()> {
         if let Some((base, rest)) = name.split_once('.') {
+            if base.eq_ignore_ascii_case("self") {
+                if let Some(obj) = self.method_self.last_mut() {
+                    Self::write_field_path(obj, rest, value);
+                    return Ok(());
+                }
+                return Err(anyhow::anyhow!("'self' used outside a method body"));
+            }
             let mut base_val = self.runtime.get_variable_value(base).ok_or_else(|| anyhow::anyhow!("Undefined variable: {}", base))?;
             Self::write_field_path(&mut base_val, rest, value);
             self.runtime.set_variable(base.to_string(), base_val);
+            return Ok(());
+        }
+        if name.eq_ignore_ascii_case("self") {
+            if let Some(slot) = self.method_self.last_mut() {
+                *slot = value;
+                return Ok(());
+            }
+            return Err(anyhow::anyhow!("'self' used outside a method body"));
+        }
+        // Inside a method body, an unqualified name that is not a local/param
+        // but is a declared field writes through to the receiver object.
+        if self.runtime.get_variable_value(name).is_none()
+            && let Some(Value::Object { fields, .. }) = self.method_self.last_mut()
+            && fields.contains_key(&name.to_lowercase())
+        {
+            fields.insert(name.to_lowercase(), value);
             return Ok(());
         }
         self.runtime.set_variable(name.to_string(), value);
@@ -910,14 +991,18 @@ impl Interpreter {
         if class_name.eq_ignore_ascii_case(target) {
             return true;
         }
-        let mut current = class_name.to_lowercase();
-        while let Some(class) = self.classes.get(&current) {
+        let mut current = class_name.to_string();
+        let mut seen = std::collections::HashSet::new();
+        while seen.insert(current.to_lowercase()) {
+            let Some(class) = self.find_class(&current) else {
+                return false;
+            };
             match &class.parent {
                 Some(parent) => {
                     if parent.eq_ignore_ascii_case(target) {
                         return true;
                     }
-                    current = parent.to_lowercase();
+                    current = parent.clone();
                 }
                 None => return false,
             }
@@ -963,6 +1048,11 @@ impl Interpreter {
 
     /// Call a built-in or user function
     pub fn call_function(&mut self, name: &str, args: &[Value]) -> Result<Value> {
+        // `receiver.Method(...)` / `ClassName.Constructor(...)` dispatch.
+        if name.contains('.') {
+            return self.call_dotted(name, args);
+        }
+
         // If a variable of this name holds a closure, invoke it directly.
         if let Some(Value::Closure { .. }) = self.runtime.get_variable_value(name) {
             return self.call_closure(name, args);
@@ -1047,7 +1137,207 @@ impl Interpreter {
                 }
             }
         } else {
+            // Unqualified method call inside a method body (implicit self).
+            if let Some(Value::Object { class_name, .. }) = self.method_self.last() {
+                let class_name = class_name.clone();
+                if let Some(method) = self.find_method(&class_name, name) {
+                    let obj = self.method_self.last().cloned().unwrap_or(Value::Nil);
+                    let (result, _) = self.invoke_method(obj, &method, args, Some("self"))?;
+                    return Ok(result);
+                }
+            }
             Err(anyhow::anyhow!("Undefined function: {}", name))
+        }
+    }
+
+    /// Dispatch a dotted call name (`a.b`, `obj.Method`, `ClassName.Constructor`).
+    fn call_dotted(&mut self, name: &str, args: &[Value]) -> Result<Value> {
+        let (recv, member) = name
+            .rsplit_once('.')
+            .ok_or_else(|| anyhow::anyhow!("Malformed member call: {}", name))?;
+        match self.eval_variable(recv) {
+            Ok(recv_val @ Value::Object { .. }) => {
+                let Value::Object { class_name, .. } = &recv_val else {
+                    unreachable!()
+                };
+                let class_name = class_name.clone();
+                let method = self.find_method(&class_name, member).ok_or_else(|| {
+                    anyhow::anyhow!("Class '{}' has no method '{}'", class_name, member)
+                })?;
+                let (result, _) = self.invoke_method(recv_val, &method, args, Some(recv))?;
+                Ok(result)
+            }
+            Ok(_) => Err(anyhow::anyhow!("'{}' is not an object", recv)),
+            Err(e) => {
+                // `ClassName.Member(...)`: only constructors are callable this way.
+                if let Some(class) = self.find_class(recv) {
+                    let class_name = class.name.clone();
+                    let method = self.find_method(&class_name, member).ok_or_else(|| {
+                        anyhow::anyhow!("Class '{}' has no method '{}'", class_name, member)
+                    })?;
+                    if method.is_constructor {
+                        return self.instantiate_class(&class_name, &method, args);
+                    }
+                    return Err(anyhow::anyhow!(
+                        "Class method '{}' on '{}' requires an instance",
+                        member, recv
+                    ));
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Look up a registered class by name (case-insensitive).
+    fn find_class(&self, name: &str) -> Option<&ClassDecl> {
+        self.classes
+            .values()
+            .find(|c| c.name.eq_ignore_ascii_case(name))
+    }
+
+    /// Find a method by name, walking the inheritance chain from `class_name`
+    /// upward so the most-derived override wins (virtual dispatch).
+    fn find_method(&self, class_name: &str, method_name: &str) -> Option<MethodDecl> {
+        let mut current = class_name.to_string();
+        let mut seen = std::collections::HashSet::new();
+        while seen.insert(current.to_lowercase()) {
+            let class = self.find_class(&current)?;
+            if let Some(m) = class
+                .methods
+                .iter()
+                .find(|m| m.name.eq_ignore_ascii_case(method_name))
+            {
+                return Some(m.clone());
+            }
+            current = class.parent.clone()?;
+        }
+        None
+    }
+
+    /// Create a `Value::Object` with default field values (inherited fields
+    /// first, derived fields overriding) and run the constructor body.
+    fn instantiate_class(
+        &mut self,
+        class_name: &str,
+        constructor: &MethodDecl,
+        args: &[Value],
+    ) -> Result<Value> {
+        let mut chain = Vec::new();
+        let mut current = class_name.to_string();
+        let mut seen = std::collections::HashSet::new();
+        while seen.insert(current.to_lowercase()) {
+            let Some(class) = self.find_class(&current) else {
+                break;
+            };
+            chain.push(class.name.clone());
+            match &class.parent {
+                Some(p) => current = p.clone(),
+                None => break,
+            }
+        }
+        chain.reverse();
+
+        let mut fields = HashMap::new();
+        for name in chain {
+            if let Some(class) = self.find_class(&name) {
+                for f in &class.fields {
+                    fields.insert(
+                        f.name.to_lowercase(),
+                        self.default_value_for_type(&f.field_type)?,
+                    );
+                }
+            }
+        }
+
+        let obj = Value::Object {
+            class_name: class_name.to_string(),
+            fields,
+        };
+        let (_, final_self) = self.invoke_method(obj, constructor, args, None)?;
+        Ok(final_self)
+    }
+
+    /// Invoke a class method body with `receiver` bound as `self`.
+    /// Unqualified field accesses inside the body read/write the receiver's
+    /// fields; locals and parameters shadow them. If `writeback` is `Some`,
+    /// the (possibly mutated) receiver is stored back to that variable path.
+    /// Returns `(method_result, final_receiver)` — the receiver is returned so
+    /// constructors can yield the initialized object.
+    fn invoke_method(
+        &mut self,
+        receiver: Value,
+        method: &MethodDecl,
+        args: &[Value],
+        writeback: Option<&str>,
+    ) -> Result<(Value, Value)> {
+        if method.parameters.len() != args.len() {
+            return Err(anyhow::anyhow!(
+                "Method '{}' expects {} arguments, got {}",
+                method.name,
+                method.parameters.len(),
+                args.len()
+            ));
+        }
+        let Some(body) = method.block.clone() else {
+            return Err(anyhow::anyhow!("Method '{}' has no body", method.name));
+        };
+        let default = match &method.return_type {
+            Some(t) => self.default_value_for_type(t)?,
+            None => Value::Nil,
+        };
+
+        self.method_self.push(receiver);
+        self.scope_manager.enter_scope();
+        self.runtime.enter_scope();
+        if let Err(e) = self.declare_block_vars(&body) {
+            self.method_self.pop();
+            self.runtime.exit_scope();
+            self.scope_manager.exit_scope();
+            return Err(e);
+        }
+        for (param, arg) in method.parameters.iter().zip(args.iter()) {
+            self.runtime.set_variable(param.name.clone(), arg.clone());
+        }
+        // Pascal allows returning via `Result` or the method name.
+        self.runtime.set_variable("result".to_string(), Value::Nil);
+        self.runtime.set_variable(method.name.to_lowercase(), Value::Nil);
+
+        let body_result = self.execute_block_stmts(&body.statements);
+
+        let return_value = if method.return_type.is_some() {
+            let name_lower = method.name.to_lowercase();
+            self.runtime
+                .get_variable_value(&name_lower)
+                .filter(|v| *v != Value::Nil)
+                .or_else(|| {
+                    self.runtime
+                        .get_variable_value("result")
+                        .filter(|v| *v != Value::Nil)
+                })
+                .unwrap_or(default)
+        } else {
+            Value::Nil
+        };
+
+        // Pop before write-back so `self.x` paths target the enclosing frame.
+        let final_self = self.method_self.pop().unwrap_or(Value::Nil);
+        self.runtime.exit_scope();
+        self.scope_manager.exit_scope();
+        // Write back after exiting the method scope: `set_variable` targets the
+        // innermost scope, so doing this earlier would shadow the receiver.
+        if let Some(path) = writeback {
+            self.assign_variable(path, final_self.clone())?;
+        }
+
+        match body_result {
+            Ok(()) => Ok((return_value, final_self)),
+            Err(e) => {
+                if let Some(early) = e.downcast_ref::<EarlyReturn>() {
+                    Ok((early.value.clone().unwrap_or(return_value), final_self))
+                } else {
+                    Err(e)
+                }
+            }
         }
     }
 

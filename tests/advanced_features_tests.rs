@@ -155,3 +155,200 @@ fn test_build_program_with_pointer_ast() {
     let mut interp = Interpreter::new(false);
     assert!(interp.run_program(&program).is_ok());
 }
+
+// ======== Inline class method dispatch ========
+
+#[test]
+fn test_class_constructor_and_methods() {
+    let src = r#"
+program ClassDemo;
+type
+  TCounter = class
+    Value: integer;
+    constructor Init(start: integer);
+    begin
+      Value := start;
+    end;
+    procedure Increment;
+    begin
+      Value := Value + 1;
+    end;
+    function Current: integer;
+    begin
+      Current := Value;
+    end;
+  end;
+var
+  c: TCounter;
+  r: integer;
+begin
+  c := TCounter.Init(10);
+  c.Increment;
+  c.Increment;
+  r := c.Current;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("r"), Some(Value::Integer(12)));
+    match interp.get_variable_value("c") {
+        Some(Value::Object { class_name, fields }) => {
+            assert_eq!(class_name, "TCounter");
+            assert_eq!(fields.get("value"), Some(&Value::Integer(12)));
+        }
+        other => panic!("expected TCounter object, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_class_instances_are_independent() {
+    let src = r#"
+program TwoInstances;
+type
+  TC = class
+    V: integer;
+    constructor Init(n: integer);
+    begin V := n; end;
+    procedure Bump;
+    begin V := V + 1; end;
+    function Get: integer;
+    begin Get := V; end;
+  end;
+var
+  a, b: TC;
+  ra, rb: integer;
+begin
+  a := TC.Init(1);
+  b := TC.Init(100);
+  a.Bump;
+  b.Bump;
+  b.Bump;
+  ra := a.Get;
+  rb := b.Get;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("ra"), Some(Value::Integer(2)));
+    assert_eq!(interp.get_variable_value("rb"), Some(Value::Integer(102)));
+}
+
+#[test]
+fn test_method_result_keyword_and_self_access() {
+    let src = r#"
+program ResultDemo;
+type
+  TRect = class
+    Width, Height: integer;
+    constructor Create(w, h: integer);
+    begin
+      self.Width := w;
+      self.Height := h;
+    end;
+    function Area: integer;
+    begin
+      Result := Width * Height;
+    end;
+  end;
+var
+  r: TRect;
+  a: integer;
+begin
+  r := TRect.Create(3, 4);
+  a := r.Area;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("a"), Some(Value::Integer(12)));
+}
+
+#[test]
+fn test_inherited_method_override_dispatch() {
+    let src = r#"
+program InheritDemo;
+type
+  TAnimal = class
+    Name: string;
+    constructor Init(n: string);
+    begin Name := n; end;
+    function Speak: string;
+    begin Speak := '...'; end;
+    function Describe: string;
+    begin Describe := Name + ' says ' + Speak; end;
+  end;
+  TDog = class(TAnimal)
+    function Speak: string;
+    begin Speak := 'woof'; end;
+  end;
+var
+  a: TAnimal;
+  d: TDog;
+  sa, sd: string;
+begin
+  a := TAnimal.Init('generic');
+  d := TDog.Init('rex');
+  sa := a.Describe;
+  sd := d.Describe;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(
+        interp.get_variable_value("sa"),
+        Some(Value::String("generic says ...".to_string()))
+    );
+    assert_eq!(
+        interp.get_variable_value("sd"),
+        Some(Value::String("rex says woof".to_string()))
+    );
+}
+
+#[test]
+fn test_is_and_as_operators() {
+    // Note: `TChild` declares no constructor; `TChild.Init` resolves the
+    // inherited `TBase.Init` through the method chain.
+    let src = r#"
+program IsAsDemo;
+type
+  TBase = class
+    constructor Init;
+    begin end;
+  end;
+  TChild = class(TBase)
+  end;
+var
+  b: TBase;
+  c: TChild;
+  is_base, is_child, is_int: boolean;
+begin
+  b := TBase.Init;
+  c := TChild.Init;
+  is_base := c is TBase;
+  is_child := b is TChild;
+  is_int := b is integer;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("is_base"), Some(Value::Boolean(true)));
+    assert_eq!(interp.get_variable_value("is_child"), Some(Value::Boolean(false)));
+    assert_eq!(interp.get_variable_value("is_int"), Some(Value::Boolean(false)));
+}
+
+#[test]
+fn test_undefined_method_errors() {
+    let src = r#"
+program Bad;
+type
+  TC = class
+    constructor Init;
+    begin end;
+  end;
+var c: TC;
+begin
+  c := TC.Init;
+  c.NoSuchMethod;
+end.
+"#;
+    let mut parser = Parser::new(src);
+    let program = parser.parse_program().expect("parse should succeed");
+    let mut interp = Interpreter::new(false);
+    let err = interp.run_program(&program).expect_err("should fail");
+    assert!(format!("{:?}", err).contains("NoSuchMethod"));
+}

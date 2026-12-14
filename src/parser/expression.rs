@@ -16,6 +16,56 @@ impl<'a> Parser<'a> {
         let mut left = self.parse_unary_op()?;
 
         while let Some(token) = self.peek() {
+            // `expr is TypeName` / `expr as TypeName` — postfix type tests at
+            // relational precedence; the right side is a type identifier.
+            if matches!(token, Token::Is | Token::As) {
+                if 4 < precedence {
+                    break;
+                }
+                let is_check = matches!(token, Token::Is);
+                self.advance();
+                let type_name = match self.peek() {
+                    Some(Token::Identifier(n)) => {
+                        let n = n.clone();
+                        self.advance();
+                        n
+                    }
+                    // Simple type keywords are valid type names too.
+                    Some(
+                        Token::Integer
+                        | Token::Real
+                        | Token::Boolean
+                        | Token::Char
+                        | Token::String
+                        | Token::Pointer,
+                    ) => {
+                        let name = format!("{:?}", self.peek().unwrap()).to_lowercase();
+                        self.advance();
+                        name
+                    }
+                    _ => {
+                        return Err(ParseError::UnexpectedToken(
+                            "expected type name after is/as".to_string(),
+                        ))
+                    }
+                };
+                let expr = left.ok_or(ParseError::UnexpectedToken(
+                    "expected left operand".to_string(),
+                ))?;
+                left = Some(if is_check {
+                    Expr::Is {
+                        expression: Box::new(expr),
+                        type_name,
+                    }
+                } else {
+                    Expr::As {
+                        expression: Box::new(expr),
+                        type_name,
+                    }
+                });
+                continue;
+            }
+
             let (op, prec) = self.get_binary_op_info(token);
 
             if let Some(op_str) = op {
@@ -177,6 +227,7 @@ impl<'a> Parser<'a> {
             | Some(Token::StringLiteral(_))
             | Some(Token::PascalStringLiteral(_))
             | Some(Token::CharLiteral(_))
+            | Some(Token::Nil)
             | Some(Token::True)
             | Some(Token::False) => {
                 self.parse_literal()?.map(Expr::Literal)
@@ -352,6 +403,10 @@ impl<'a> Parser<'a> {
                 let lit = Some(Literal::Char(*c));
                 self.advance();
                 lit
+            }
+            Some(Token::Nil) => {
+                self.advance();
+                Some(Literal::Nil)
             }
             Some(Token::True) => {
                 self.advance();

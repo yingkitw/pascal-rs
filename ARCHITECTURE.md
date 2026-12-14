@@ -8,7 +8,7 @@ pascal-rs is a Pascal compiler and interpreter in a single Rust crate. It provid
 
 ```
 pascal-rs/
-├── src/                           # 25,067 lines of Rust across 70 files
+├── src/                           # 25,435 lines of Rust across 70 files
 │   ├── main.rs                    # CLI entry point (clap dispatch: 19 subcommands)
 │   ├── lib.rs                     # Library root, re-exports, public API
 │   │
@@ -89,8 +89,8 @@ pascal-rs/
 │       ├── block.rs               # Block::empty(), Block::with_statements()
 │       └── string_utils.rs        # escape, unescape, case conversion
 │
-├── tests/                         # 174 integration tests across 19 files
-│   ├── run_example_tests.rs       # 19 example-pipeline tests
+├── tests/                         # 181 integration tests across 19 files
+│   ├── run_example_tests.rs       # 20 example-pipeline tests
 │   ├── run_integration_tests.rs   # 10 end-to-end CLI tests
 │   ├── run_compiler_tests.rs      # 13 codegen tests
 │   ├── run_complex_validation_tests.rs # 9 complex validation tests
@@ -101,7 +101,7 @@ pascal-rs/
 │   ├── run_generics_tests.rs      # 4 generics tests
 │   ├── proptest_lexer.rs          # Property-based lexer fuzzing (2 tests)
 │   ├── proptest_parser.rs         # Property-based parser fuzzing (2 tests)
-│   ├── advanced_features_tests.rs # 8 Object Pascal feature tests
+│   ├── advanced_features_tests.rs # 14 Object Pascal feature tests
 │   ├── interpreter_edge_cases.rs  # 3 boundary tests
 │   ├── contract_tests.rs          # 3 contract / API tests
 │   ├── basic_test.rs              # 1 smoke test
@@ -192,7 +192,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 - `ScopeManager` — push/pop scope with chain resolution
 - `BuiltinRegistry` — registered built-in procedures and functions (write/writeln/readln/inc/dec/halt/abs/sqr/sqrt/sin/cos/ln/exp/round/trunc/ord/chr/length/copy/concat/pos/upcase/lowercase/inttostr/strtoint/odd/succ/pred/power/setlength/high/low/random/…)
 - `EarlyReturn` — exception-as-control-flow for `exit(value)`
-- Vtable for `virtual`/`override` method dispatch via `find_method_in_hierarchy`
+- Method dispatch via `method_self` receiver stack + `find_method` inheritance-chain walk (most-derived wins); no vtable — see `src/interpreter/mod.rs`
 - `is`/`as` walks inheritance chain
 
 ### Code Generator (`src/unit_codegen.rs`)
@@ -221,7 +221,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 - **DRY**: Single unified `ast.rs`; `interpreter/` modularized into value / runtime / scoping / functions / builtins
 - **KISS**: Single crate, simple module boundaries, trait-based extensibility
-- **Testability**: 178 inline unit tests + 174 integration tests + 3 doctests = 355 tests; trait-based interfaces for swappable backends
+- **Testability**: 178 inline unit tests + 181 integration tests + 3 doctests = 362 tests; trait-based interfaces for swappable backends
 - **Performance**: `logos` for lexing, `rayon` for parallel compilation, SHA-256 incremental cache
 - **Mature module policy**: lexer, parser, ast, interpreter/value, optimizer, unit_codegen, build_system are frozen — extend via new modules, don't reshape
 

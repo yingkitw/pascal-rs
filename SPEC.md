@@ -115,7 +115,7 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | Unary: `-`, `+`, `not` | ✅ | ✅ |
 | Function calls (incl. variadic `writeln`) | ✅ | ✅ |
 | Parenthesized `(expr)` | ✅ | ✅ |
-| `inherited` calls | ✅ | ✅ |
+| `inherited` calls | ❌ (token only, not parsed) | ❌ |
 | `is` / `as` runtime type checks | ✅ | ✅ |
 | `sizeof` | ✅ AST only | ❌ |
 | `@` (address-of) | ✅ AST only | ❌ |
@@ -140,18 +140,18 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | Feature | Parser | Interpreter |
 |---------|--------|-------------|
 | `class` declaration | ✅ | ✅ |
-| `constructor` / `destructor` | ✅ | ✅ |
-| `virtual` / `override` / `abstract` | ✅ | ✅ (vtable dispatch) |
+| `constructor` / `destructor` | ✅ | ✅ constructor dispatch / ❌ destructor never invoked |
+| `virtual` / `override` / `abstract` | ✅ | ✅ override dispatch (most-derived method wins); `abstract` not enforced |
 | `private` / `protected` / `public` / `published` | ✅ | ⚠️ parsed, not enforced |
-| `property` with `read` / `write` | ✅ | ✅ |
+| `property` with `read` / `write` | ✅ | ⚠️ parsed, accessor dispatch not implemented |
 | `interface` declarations | ✅ (AST) | ⚠️ partial |
 | inheritance `class(TParent)` | ✅ | ✅ |
 | `try` / `except` / `finally` | ✅ | ✅ |
 | `raise` | ✅ | ✅ |
 | `ClassName.Create(args)` instantiation | ✅ | ✅ |
 | `is` / `as` runtime type checks | ✅ | ✅ |
-| `inherited` calls | ✅ | ✅ |
-| inline class method bodies in `type` | ✅ | ❌ (parser only — interpreter dispatch is pending) |
+| `inherited` calls | ❌ (token only, not parsed) | ❌ |
+| inline class method bodies in `type` | ✅ | ✅ |
 
 ---
 
@@ -218,7 +218,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | Category | Count | Status |
 |----------|-------|--------|
 | Library unit tests (`src/`, `#[cfg(test)]`) | 178 | ✅ All passing |
-| `run_example_tests` | 19 | ✅ All passing |
+| `run_example_tests` | 20 | ✅ All passing |
 | `run_interpreter_tests` | 38 | ✅ All passing |
 | `run_simple_compiler_tests` (parser) | 22 | ✅ All passing |
 | `run_compiler_tests` (codegen) | 13 | ✅ All passing |
@@ -227,7 +227,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `run_type_checker_tests` | 10 | ✅ All passing |
 | `run_complex_validation_tests` | 9 | ✅ All passing |
 | `docs_sync` | 9 | ✅ All passing |
-| `advanced_features_tests` | 8 | ✅ All passing |
+| `advanced_features_tests` | 14 | ✅ All passing |
 | `test_harness` | 5 | ✅ All passing |
 | `run_generics_tests` | 4 | ✅ All passing |
 | `contract_tests` | 3 | ✅ All passing |
@@ -238,6 +238,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **355** | **✅ All passing** |
+| **Total** | **362** | **✅ All passing** |
 
 Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.

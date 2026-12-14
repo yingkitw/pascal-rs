@@ -524,3 +524,11 @@ end.
         Some(pascal::interpreter::Value::Integer(33))
     );
 }
+
+// ========== 12: Inline Class Methods ==========
+
+#[test]
+fn test_example_12_inline_class_methods_run() {
+    let source = include_str!("../examples/12_inline_class_methods.pas");
+    run_example(source).unwrap();
+}
