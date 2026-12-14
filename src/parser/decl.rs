@@ -152,7 +152,7 @@ impl<'a> Parser<'a> {
                     let type_parameters = self.parse_type_parameters()?;
                     self.consume_or_skip(Token::Equal, &[Token::Var, Token::Begin]);
 
-                    self.generic_params = type_parameters.clone();
+                    self.generic_params = type_parameters.iter().map(|p| p.name.clone()).collect();
 
                     // Check if this is a class declaration
                     if self.check(Token::Class) {
@@ -369,7 +369,8 @@ impl<'a> Parser<'a> {
                             ],
                         );
 
-                        self.generic_params = type_parameters.clone();
+                        self.generic_params =
+                            type_parameters.iter().map(|p| p.name.clone()).collect();
 
                         if let Ok(type_def) = self.parse_type() {
                             types.push(TypeDecl {
@@ -609,7 +610,8 @@ impl<'a> Parser<'a> {
                             &[Token::Var, Token::Procedure, Token::Function, Token::Begin],
                         );
 
-                        self.generic_params = type_parameters.clone();
+                        self.generic_params =
+                            type_parameters.iter().map(|p| p.name.clone()).collect();
 
                         if let Ok(type_def) = self.parse_type() {
                             types.push(TypeDecl {
@@ -1550,8 +1552,9 @@ impl<'a> Parser<'a> {
         Ok(params)
     }
 
-    /// Parse optional generic type parameters: <T, U> (returns empty vec if none)
-    fn parse_type_parameters(&mut self) -> ParseResult<Vec<String>> {
+    /// Parse optional generic type parameters: `<T, U: IGreeter, V: class>`
+    /// (returns empty vec if none)
+    fn parse_type_parameters(&mut self) -> ParseResult<Vec<crate::ast::GenericParam>> {
         let mut params = Vec::new();
         if self.check(Token::LessThan) {
             self.advance();
@@ -1559,7 +1562,13 @@ impl<'a> Parser<'a> {
                 if let Some(Token::Identifier(name)) = self.peek() {
                     let name = name.clone();
                     self.advance();
-                    params.push(name);
+                    let constraint = if self.check(Token::Colon) {
+                        self.advance();
+                        Some(self.parse_generic_constraint()?)
+                    } else {
+                        None
+                    };
+                    params.push(crate::ast::GenericParam { name, constraint });
                 }
                 if self.check(Token::Comma) {
                     self.advance();
@@ -1570,6 +1579,24 @@ impl<'a> Parser<'a> {
             self.consume_or_skip(Token::GreaterThan, &[Token::Equal, Token::Semicolon]);
         }
         Ok(params)
+    }
+
+    /// Parse a generic constraint name: an identifier or the `class` keyword.
+    fn parse_generic_constraint(&mut self) -> ParseResult<String> {
+        match self.peek() {
+            Some(Token::Identifier(name)) => {
+                let name = name.clone();
+                self.advance();
+                Ok(name)
+            }
+            Some(Token::Class) => {
+                self.advance();
+                Ok("class".to_string())
+            }
+            _ => Err(ParseError::UnexpectedToken(
+                "expected generic constraint (identifier or 'class')".to_string(),
+            )),
+        }
     }
 
     /// Parse generic type arguments: <Integer, String>

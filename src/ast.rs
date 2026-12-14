@@ -350,12 +350,19 @@ pub struct ConstDecl {
     pub visibility: FieldVisibility,
 }
 
+/// A generic type parameter with an optional constraint (`T: IGreeter`, `T: class`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GenericParam {
+    pub name: String,
+    pub constraint: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TypeDecl {
     pub name: String,
     pub type_definition: Type,
     pub visibility: FieldVisibility,
-    pub type_parameters: Vec<String>,
+    pub type_parameters: Vec<GenericParam>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

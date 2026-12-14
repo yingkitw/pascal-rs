@@ -385,6 +385,7 @@ impl Interpreter {
                 type_arguments,
             } => {
                 if let Some(def) = self.generic_types.get(base_type) {
+                    self.check_generic_constraints(def, type_arguments)?;
                     let instantiated = def.instantiate(type_arguments)?;
                     self.default_value_for_type(&instantiated)?
                 } else {
@@ -564,11 +565,11 @@ impl Interpreter {
         // Register type declarations (enums)
         self.register_block_types(&program.block)?;
 
+        // Register classes (before vars so generic constraints can resolve them)
+        self.register_block_classes(&program.block)?;
+
         // Declare variables
         self.declare_block_vars(&program.block)?;
-
-        // Register classes
-        self.register_block_classes(&program.block)?;
 
         // Register functions
         self.register_block_functions(&program.block)?;
@@ -1193,6 +1194,48 @@ impl Interpreter {
             }
         }
         false
+    }
+
+    /// Validate generic type arguments against declared parameter constraints.
+    /// Supported constraints: `class` (argument must be a class type), a class
+    /// name (argument must be that class or a descendant), or an interface name
+    /// (argument's class must implement it, directly or via interface parents).
+    fn check_generic_constraints(
+        &self,
+        def: &GenericTypeDefinition,
+        type_arguments: &[Type],
+    ) -> Result<()> {
+        for (param, arg) in def.type_parameters.iter().zip(type_arguments.iter()) {
+            let Some(constraint) = &param.constraint else {
+                continue;
+            };
+            let arg_name = match arg {
+                Type::Alias { name, .. } | Type::Generic { name, .. } => Some(name.as_str()),
+                _ => None,
+            };
+            let satisfied = if constraint.eq_ignore_ascii_case("class") {
+                arg_name.is_some_and(|n| self.find_class(n).is_some())
+            } else if self.interface_registry.get(constraint).is_some() {
+                arg_name.is_some_and(|n| self.class_is_a(n, constraint))
+            } else if self.find_class(constraint).is_some() {
+                arg_name.is_some_and(|n| self.class_is_a(n, constraint))
+            } else {
+                return Err(anyhow::anyhow!(
+                    "unknown generic constraint '{}' on type parameter '{}' of '{}'",
+                    constraint,
+                    param.name,
+                    def.name
+                ));
+            };
+            if !satisfied {
+                return Err(anyhow::anyhow!(
+                    "type argument does not satisfy constraint '{}' of generic type '{}'",
+                    constraint,
+                    def.name
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Test whether interface `iface_name` is `target` or inherits from it.

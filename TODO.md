@@ -4,13 +4,13 @@
 
 ## Current Status
 
-**373 tests passing** (178 unit + 192 integration + 3 doctests). Build clean.
+**377 tests passing** (178 unit + 196 integration + 3 doctests). Build clean.
 
 ### Codebase scorecard (2026-09-16)
 
 | Dimension | Score | Evidence |
 |---|---|---|
-| Correctness & coverage | **5/5** | `cargo test` green 373/373 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
+| Correctness & coverage | **5/5** | `cargo test` green 377/377 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
 | Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution all match Pascal semantics; no FPC conformance test suite yet |
 | Maintainability | **4/5** | `cargo clippy --all-targets` **0 warnings** on Rust 1.100 (verified 2026-12-14); `cargo fmt --check` clean repo-wide + enforced in CI (dedicated fmt commit 2026-12-14); doc-test sync enforced by `tests/docs_sync.rs`; no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing |
 | Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-14 audit); `tests/docs_sync.rs` enforces counts + CLI surface |
@@ -136,7 +136,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 
 ### Compiler & Language
 - [x] Basic generic type parameters — parser support for `type TList<T> = array of T;` and `var x: TList<Integer>;`, interpreter registry + type substitution for arrays/records (`src/parser/decl.rs`, `src/interpreter/mod.rs`, `src/advanced_types.rs`)
-- [ ] Generics: variance, constraints, generic classes/methods, and generic function/procedure declarations
+- [x] Generic type parameter constraints — `T: class`, `T: ClassName`, `T: IInterface` parsed into `ast::GenericParam` and enforced at instantiation in `Interpreter::check_generic_constraints` (`src/parser/decl.rs`, `src/interpreter/mod.rs`, `src/advanced_types.rs`); variance, generic classes/methods, and generic function/procedure declarations remain
 - [ ] Interface types: multiple interface inheritance (interface lists beyond single `parent` chain), default method implementations, `published`-style interface sections in units — `type`-section `IFoo = interface … end` + `class(Iface)` conformance + `is`/`as` shipped 2026-12-14
 - [x] Compile-time constant evaluation and constexpr functions — `constant_eval`, `parse_const_value` for const expressions
 - [x] Optimization level flags (-O0, -O1, -O2, -O3) — Compile -O, Build -O override
@@ -274,7 +274,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, mcp-server, gui, deps, bench, leak-check — 19 subcommands)
 - [x] Build system (pascal.toml, pascal.lock, dependency resolution, incremental cache)
 - [x] Basic generic type parameters (parser + interpreter substitution)
-- [x] 373 tests passing (178 unit + 192 integration + 3 doctests)
+- [x] 377 tests passing (178 unit + 196 integration + 3 doctests)
 - [x] `tests/docs_sync.rs` enforces test-count + module-list reconciliation across README/ARCHITECTURE/SPEC/TODO/MEMORY (9 tests)
 
 ---
@@ -291,7 +291,7 @@ Research from the 2026-09-16 audit. Use `web2md` MCP (`https://web2md.net/api/mc
 
 ### Compared to Delphi
 - [x] **Inline class method bodies** — DONE 2026-12-14 (see Phase 1.2 note)
-- [ ] **Generics with constraints** (`T: class; T: IInterface`) — pascal-rs has basic substitution only
+- [x] **Generics with constraints** (`T: class`, `T: IInterface`, `T: ClassName`) — enforced at instantiation; variance and generic methods remain
 - [ ] **Anonymous methods** (closures) — Delphi/Rider standard
 - [ ] **Records with methods** (advanced / value-type methods) — Delphi feature, pascal-rs records have fields only
 - [ ] **RTTI / `TypeInfo` / attributes** — Delphi has `TypInfo` unit; pascal-rs has `TypeName()` only
@@ -353,3 +353,4 @@ See `AGENTS.md` for the full development loop. Each entry here records a notable
 | 2026-12-14 | rustfmt drift cleanup + fmt CI gate | `cargo +1.100.0 fmt` (rustfmt 1.11, matches CI stable) — 69 files, ~2.3k lines, whitespace/import-order only; `cargo fmt --check` step + rustfmt component added to CI. MEMORY.md §13 drift row marked resolved. Verified `cargo +1.100.0 test` 373/373. |
 | 2026-12-14 | Dependabot PR triage + dep bumps | sha2 0.11 + criterion 0.8 landed on main (2da2a90) — required code fixes: `Sha256::digest` lost `LowerHex` → shared `to_hex_lower` helper; `criterion::black_box` deprecated → `std::hint::black_box`. Closed #1 (cocoa dep removed), #3/#4 (superseded). #5 bincode 3.0 left open — API-breaking, .ppu format change, tracked as TODO item. Scorecard: maintainability 3→4/5 (fmt gate live). |
 | 2026-12-14 | CI workflow + stale-checkbox sweep | Added `.github/workflows/ci.yml` (checkout → stable toolchain + clippy → `cargo build --all-targets` → `cargo test` → `cargo test --doc` → `cargo clippy --all-targets -- -D warnings`; rust-cache; no `cargo fmt` gate — repo-wide rustfmt drift documented in MEMORY.md §13). Checkbox audit: lambdas were already implemented (`Expr::Lambda`/`call_closure` + tests) → marked done; `destructor` bodies already dispatch as ordinary method calls (`c.Destroy` verified) → reworded to reflect only automatic destruction is missing. |
+| 2026-12-14 | Generic type parameter constraints | `ast::GenericParam{name, constraint}` replaced `Vec<String>` in `TypeDecl.type_parameters`/`GenericTypeDefinition`; parser accepts `T: Name`/`T: class`; `Interpreter::check_generic_constraints` enforces at instantiation (class keyword, class-name inheritance via `class_is_a`, interface via `implements`+interface parents). Fixed latent ordering bug: `register_block_classes` now runs before `declare_block_vars` so constraints can resolve class/interface names. +4 tests → 377 total. Also removed redundant `package.homepage` (clippy `redundant_homepage`, 0 warnings now). |

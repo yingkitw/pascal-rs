@@ -2,7 +2,7 @@
 //!
 //! Generic types, type inference improvements, operator overloading
 
-use crate::ast::{Expr, Type};
+use crate::ast::{Expr, GenericParam, Type};
 use anyhow::{Result, anyhow};
 use std::collections::HashMap;
 
@@ -246,13 +246,13 @@ impl Default for TypeInference {
 /// Stored definition of a user-declared generic type.
 pub struct GenericTypeDefinition {
     pub name: String,
-    pub type_parameters: Vec<String>,
+    pub type_parameters: Vec<GenericParam>,
     pub body: Type,
 }
 
 impl GenericTypeDefinition {
     /// Create a new generic type definition.
-    pub fn new(name: String, type_parameters: Vec<String>, body: Type) -> Self {
+    pub fn new(name: String, type_parameters: Vec<GenericParam>, body: Type) -> Self {
         Self {
             name,
             type_parameters,
@@ -274,7 +274,7 @@ impl GenericTypeDefinition {
         let mapping: HashMap<String, Type> = self
             .type_parameters
             .iter()
-            .cloned()
+            .map(|p| p.name.clone())
             .zip(type_arguments.iter().cloned())
             .collect();
 

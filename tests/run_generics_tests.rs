@@ -40,7 +40,15 @@ fn test_generic_array_type_parse() {
         .iter()
         .find(|t| t.name == "TList")
         .expect("TList type declaration not found");
-    assert_eq!(type_decl.type_parameters, vec!["T"]);
+    assert_eq!(
+        type_decl
+            .type_parameters
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["T"]
+    );
+    assert!(type_decl.type_parameters[0].constraint.is_none());
     assert!(
         matches!(&type_decl.type_definition, pascal::ast::Type::Array { element_type, .. } if matches!(element_type.as_ref(), pascal::ast::Type::Generic { name, .. } if name == "T")),
         "expected array of generic T"
@@ -118,4 +126,109 @@ fn test_generic_wrong_argument_count_errors() {
         "unexpected error message: {}",
         err
     );
+}
+
+#[test]
+fn test_generic_class_constraint_accepts_descendant() {
+    let source = r#"
+        program Test;
+        type
+            TBase = class end;
+            TImpl = class(TBase) end;
+            TBaseList<T: TBase> = array[1..4] of T;
+        var
+            bl: TBaseList<TImpl>;
+        begin
+        end.
+    "#;
+    assert!(run_program(source).is_ok());
+}
+
+#[test]
+fn test_generic_class_constraint_rejects_non_class() {
+    let source = r#"
+        program Test;
+        type
+            TBase = class end;
+            TBaseList<T: TBase> = array[1..4] of T;
+        var
+            bl: TBaseList<Integer>;
+        begin
+        end.
+    "#;
+    let err = run_program(source).unwrap_err();
+    assert!(
+        err.contains("does not satisfy constraint 'TBase'"),
+        "unexpected error: {}",
+        err
+    );
+}
+
+#[test]
+fn test_generic_class_keyword_constraint() {
+    let ok = r#"
+        program Test;
+        type
+            TAny<T: class> = array[1..4] of T;
+            TC = class end;
+        var
+            a: TAny<TC>;
+        begin
+        end.
+    "#;
+    assert!(run_program(ok).is_ok());
+
+    let bad = r#"
+        program Test;
+        type
+            TAny<T: class> = array[1..4] of T;
+        var
+            a: TAny<Integer>;
+        begin
+        end.
+    "#;
+    let err = run_program(bad).unwrap_err();
+    assert!(
+        err.contains("does not satisfy constraint 'class'"),
+        "unexpected error: {}",
+        err
+    );
+}
+
+#[test]
+fn test_generic_interface_constraint() {
+    let ok = r#"
+        program Test;
+        type
+            IGreeter = interface
+                function Greet: string;
+            end;
+            TGreeterList<T: IGreeter> = array[1..4] of T;
+            TImpl = class
+                function Greet: string;
+            end;
+        var
+            gl: TGreeterList<TImpl>;
+        begin
+        end.
+    "#;
+    // TImpl does not declare `implements IGreeter`, so this must fail.
+    assert!(run_program(ok).is_err());
+
+    let ok2 = r#"
+        program Test;
+        type
+            IGreeter = interface
+                function Greet: string;
+            end;
+            TGreeterList<T: IGreeter> = array[1..4] of T;
+            TImpl = class(IGreeter)
+                function Greet: string;
+            end;
+        var
+            gl: TGreeterList<TImpl>;
+        begin
+        end.
+    "#;
+    assert!(run_program(ok2).is_ok());
 }

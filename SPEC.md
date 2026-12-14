@@ -77,7 +77,7 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `pointer ^T` | ✅ | ✅ | ❌ |
 | `class` (single inheritance) | ✅ | ✅ | ❌ |
 | `file of T` | ✅ AST only | ❌ | ❌ |
-| generic `TList<T>` (arrays/records) | ✅ | ✅ basic | ❌ |
+| generic `TList<T>` (arrays/records) | ✅ | ✅ incl. `T: class`/interface/class constraints | ❌ |
 
 ### Statements (Parser + Interpreter)
 
@@ -227,9 +227,9 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `run_type_checker_tests` | 10 | ✅ All passing |
 | `run_complex_validation_tests` | 9 | ✅ All passing |
 | `docs_sync` | 9 | ✅ All passing |
-| `advanced_features_tests` | 19 | ✅ All passing |
+| `advanced_features_tests` | 25 | ✅ All passing |
 | `test_harness` | 5 | ✅ All passing |
-| `run_generics_tests` | 4 | ✅ All passing |
+| `run_generics_tests` | 8 | ✅ All passing |
 | `contract_tests` | 3 | ✅ All passing |
 | `interpreter_edge_cases` | 3 | ✅ All passing |
 | `load_compile_test` | 2 | ✅ All passing |
@@ -238,6 +238,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **373** | **✅ All passing** |
+| **Total** | **377** | **✅ All passing** |
 
 Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.

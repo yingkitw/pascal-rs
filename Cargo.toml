@@ -6,7 +6,6 @@ authors = ["Ying Kit WONG"]
 license = "Apache-2.0"
 readme = "README.md"
 repository = "https://github.com/yingkitw/pascal-rs"
-homepage = "https://github.com/yingkitw/pascal-rs"
 documentation = "https://docs.rs/pascal"
 
 description = """

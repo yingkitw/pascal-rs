@@ -1,6 +1,6 @@
 # Test Suite
 
-pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integration tests** under `tests/`, **property-based fuzzing** with `proptest`, and **Criterion benchmarks** under `benches/`. Total: **373 passing** (178 unit + 192 integration + 3 doctests), enforced across the root docs by `tests/docs_sync.rs`.
+pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integration tests** under `tests/`, **property-based fuzzing** with `proptest`, and **Criterion benchmarks** under `benches/`. Total: **377 passing** (178 unit + 196 integration + 3 doctests), enforced across the root docs by `tests/docs_sync.rs`.
 
 ## Test Counts (verified by `cargo test`)
 
