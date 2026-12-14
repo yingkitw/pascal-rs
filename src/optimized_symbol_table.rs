@@ -480,11 +480,7 @@ impl OptimizedSymbolTable {
                 return Some(scope_idx);
             }
 
-            if let Some(parent) = self.scopes[scope_idx].parent {
-                scope_idx = parent;
-            } else {
-                return None;
-            }
+            scope_idx = self.scopes[scope_idx].parent?;
         }
     }
 
