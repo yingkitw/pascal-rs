@@ -4,13 +4,13 @@
 
 ## Current Status
 
-**362 tests passing** (178 unit + 181 integration + 3 doctests). Build clean.
+**365 tests passing** (178 unit + 184 integration + 3 doctests). Build clean.
 
 ### Codebase scorecard (2026-09-16)
 
 | Dimension | Score | Evidence |
 |---|---|---|
-| Correctness & coverage | **5/5** | `cargo test` green 362/362 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
+| Correctness & coverage | **5/5** | `cargo test` green 365/365 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
 | Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution all match Pascal semantics; no FPC conformance test suite yet |
 | Maintainability | **3/5** | no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing; doc-test sync enforced by `tests/docs_sync.rs`; `cargo clippy --all-targets` now reports **0 warnings** (2026-12-14); `cargo fmt --check` fails repo-wide — pre-existing rustfmt drift, tracked in MEMORY.md §13 |
 | Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-14 audit); `tests/docs_sync.rs` enforces counts + CLI surface |
@@ -66,12 +66,12 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 
 ### 1.3 Advanced OOP ⚠️ partial (corrected 2026-12-14 — earlier ✅ claims predated a working runtime)
 - [x] `is` / `as` type checks (parser + interpreter; walks inheritance chain)
-- [ ] `inherited` calls — token exists but is not parsed; `Expr::Inherited` errors at runtime
+- [x] `inherited` calls — parsed (`inherited Member[(args)]` / bare `inherited;`), dispatched via `call_inherited` against parent-of-declaring-class; works for constructors too
 - [x] `virtual` / `override` dispatch — most-derived method wins via `find_method` chain walk (no vtable; `find_method_in_hierarchy` does not exist)
 - [ ] Property read/write — `PropertyDecl` parsed; `resolve_property_read`/`write` do not exist
 - [x] Dot-notation in parser: `obj.field`, `obj.Method()`, `a.b.c`
 - [x] Bracket indexing in parser: `arr[i]`, `s[i]`
-- [x] 2 tests (is/as, override dispatch)
+- [x] 5 tests (is/as, override dispatch, inherited method/ctor/bare)
 
 ---
 
@@ -216,7 +216,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Enum types in interpreter with scoped constants
 - [x] Set operations in interpreter with efficient bit representations
 - [x] Pointer/reference support — `pointer ^T` parses and interpreter handles `new`/`dispose` (no GC)
-- [x] Interpreter dispatch for inline class method bodies — DONE 2026-12-14: `method_self` receiver stack, `call_dotted`/`invoke_method`/`instantiate_class`/`find_method` in `src/interpreter/mod.rs`; constructors, instance calls, implicit/explicit `self`, inheritance + override dispatch, `is`/`as` parsing — see `examples/12_inline_class_methods.pas`
+- [x] Interpreter dispatch for inline class method bodies — DONE 2026-12-14: `method_self` receiver stack, `call_dotted`/`invoke_method`/`instantiate_class`/`find_method_ctx` in `src/interpreter/mod.rs`; constructors, instance calls, implicit/explicit `self`, inheritance + override dispatch, `is`/`as` parsing — see `examples/12_inline_class_methods.pas`
 - [ ] Variant records and discriminated unions
 - [ ] Operator overloading for custom types — interface declared in `advanced_types.rs`, parser/integrator pending
 - [ ] Custom attributes and annotations system
@@ -273,7 +273,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, mcp-server, gui, deps, bench, leak-check — 19 subcommands)
 - [x] Build system (pascal.toml, pascal.lock, dependency resolution, incremental cache)
 - [x] Basic generic type parameters (parser + interpreter substitution)
-- [x] 362 tests passing (178 unit + 181 integration + 3 doctests)
+- [x] 365 tests passing (178 unit + 184 integration + 3 doctests)
 - [x] `tests/docs_sync.rs` enforces test-count + module-list reconciliation across README/ARCHITECTURE/SPEC/TODO/MEMORY (9 tests)
 
 ---
@@ -342,4 +342,5 @@ See `AGENTS.md` for the full development loop. Each entry here records a notable
 | 2026-12-03 | Housekeeping pass | Deleted orphaned `tests/unit/` + `tests/integration/` dirs (23 stale files, ~850 `#[test]` never compiled — predated current lexer/parser APIs). Removed unused unconditional `rmcp` dep (+chrono/schemars transitives) from Cargo.toml; direct prod deps 18→16. Added missing `LICENSE` (Apache-2.0). `AGENTS.md`/`MEMORY.md` gitignored + untracked. All doc references to orphans/rmcp updated. |
 | 2026-12-14 | Full markdown audit | Fixed 11 MD files: src LoC 22,719→25,067 / 61→70 files, 18→19 CLI subcommands (`pascal gui` added to README+SPEC), `--optimize`→`--optimization` / `--assembly`→`--asm` flag corrections, phantom `cocoa`/`objc` gui deps → `eframe`/`rfd`, traits/ module list corrected, inline-class-method parser claim fixed (parser accepts, interpreter doesn't dispatch), MEMORY.md rustyline/chumsky errors, INTERFACES/THREADING/FUZZ_TESTING stale claims. `tests/docs_sync.rs` 9/9 green. |
 | 2026-12-14 | Clippy warning cleanup (scorecard next-up #3) | 4 warnings → 0: `compile_file` 14 args → `CompileOptions` struct (4 dead params dropped), `generate_interface_like_markdown` 9 args → `InterfaceDecls<'a>` + `From` impls, `run_gui` unused `file` → `_file` (unused without `gui` feature), `TestRunner` gained `Default` impl. `cargo clippy --all-targets` clean; 355/355 tests pass. Found `cargo fmt --check` fails repo-wide (pre-existing drift) — logged in MEMORY.md §13. |
-| 2026-12-14 | Inline class method dispatch (TODO next-up) | Implemented the missing OOP runtime slice in `src/interpreter/mod.rs`: `method_self: Vec<Value>` receiver stack, `call_dotted` for `recv.Method(...)`/`Class.ctor(...)`, `invoke_method` (params, `result`/method-name returns, `EarlyReturn`, scope-safe write-back), `instantiate_class` (inherited field defaults), `find_method`/`find_class` case-insensitive chain walk = virtual dispatch. `eval_variable`/`assign_variable` gained `self.` paths, unqualified field access, and implicit-self method calls; `call_function` falls back to self-methods. Parser: `is`/`as` postfix type tests + `nil` literal (both were unparseable). Fixed latent `class_is_a` case bug. SPEC/TODO OOP ✅ claims corrected (destructor/property/inherited still unimplemented). +7 tests → 362 total; example 12 now runs. |
+| 2026-12-14 | Inline class method dispatch (TODO next-up) | Implemented the missing OOP runtime slice in `src/interpreter/mod.rs`: `method_self: Vec<Value>` receiver stack, `call_dotted` for `recv.Method(...)`/`Class.ctor(...)`, `invoke_method` (params, `result`/method-name returns, `EarlyReturn`, scope-safe write-back), `instantiate_class` (inherited field defaults), `find_method_ctx`/`find_class` case-insensitive chain walk = virtual dispatch. `eval_variable`/`assign_variable` gained `self.` paths, unqualified field access, and implicit-self method calls; `call_function` falls back to self-methods. Parser: `is`/`as` postfix type tests + `nil` literal (both were unparseable). Fixed latent `class_is_a` case bug. SPEC/TODO OOP ✅ claims corrected (destructor/property/inherited still unimplemented). +7 tests → 362 total; example 12 now runs. |
+| 2026-12-14 | `inherited` calls (Phase 1.3 remainder) | Parser: `parse_inherited_statement` (`inherited Member[(args)];`) + `parse_primary` arm (`inherited` expr / `inherited Member(args)` → `FunctionCall "inherited.member"`). Interpreter: `method_context: Vec<(declaring_class, method_name)>` stack pushed by `invoke_method`; `call_inherited` resolves member (or current method) from parent-of-declaring-class via `find_method_ctx` (now returns declaring class); `call_function` intercepts `inherited[.x]` before dotted dispatch; `call_procedure` tolerates `Value::Object` results so `inherited Create;` works as a statement. `find_method` removed (all callers need ctx). +3 tests → 365 total. |

@@ -10,6 +10,7 @@ impl<'a> Parser<'a> {
     pub fn parse_statement(&mut self) -> ParseResult<Option<Stmt>> {
         Ok(match self.peek() {
             Some(Token::Identifier(_)) => self.parse_identifier_statement()?,
+            Some(Token::Inherited) => self.parse_inherited_statement()?,
             Some(Token::If) => Some(self.parse_if_statement()?),
             Some(Token::While) => Some(self.parse_while_statement()?),
             Some(Token::For) => Some(self.parse_for_statement()?),
@@ -135,6 +136,30 @@ impl<'a> Parser<'a> {
                 Err(ParseError::UnexpectedToken("expected procedure name".to_string()))
             }
         }
+    }
+
+    /// Parse `inherited [Member][(args)];` — dispatches to the parent class
+    /// implementation of the current (or named) method.
+    fn parse_inherited_statement(&mut self) -> ParseResult<Option<Stmt>> {
+        self.advance(); // inherited
+        let member = if let Some(Token::Identifier(n)) = self.peek() {
+            let n = n.clone();
+            self.advance();
+            Some(n)
+        } else {
+            None
+        };
+        let name = match &member {
+            Some(m) => format!("inherited.{}", m),
+            None => "inherited".to_string(),
+        };
+        let arguments = if self.check(Token::LeftParen) {
+            self.advance();
+            self.parse_argument_list()?
+        } else {
+            vec![]
+        };
+        Ok(Some(Stmt::ProcedureCall { name, arguments }))
     }
 
     /// Parse if-then-else statement

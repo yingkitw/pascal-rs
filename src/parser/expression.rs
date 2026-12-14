@@ -242,6 +242,31 @@ impl<'a> Parser<'a> {
                 expr
             }
             Some(Token::Function) | Some(Token::Procedure) => self.parse_lambda_expression()?,
+            Some(Token::Inherited) => {
+                // `inherited Member` / `inherited Member(args)` in expression
+                // position; bare `inherited` re-invokes the current method.
+                self.advance();
+                let member = if let Some(Token::Identifier(n)) = self.peek() {
+                    let n = n.clone();
+                    self.advance();
+                    Some(n)
+                } else {
+                    None
+                };
+                if self.check(Token::LeftParen) {
+                    self.advance();
+                    let args = self.parse_argument_list()?;
+                    let name = member
+                        .map(|m| format!("inherited.{}", m))
+                        .unwrap_or_else(|| "inherited".to_string());
+                    Some(Expr::FunctionCall {
+                        name,
+                        arguments: args,
+                    })
+                } else {
+                    Some(Expr::Inherited { member })
+                }
+            }
             Some(Token::LeftBracket) => {
                 // Set literal: [a, b, c]
                 self.advance();

@@ -352,3 +352,92 @@ end.
     let err = interp.run_program(&program).expect_err("should fail");
     assert!(format!("{:?}", err).contains("NoSuchMethod"));
 }
+
+#[test]
+fn test_inherited_method_call() {
+    let src = r#"
+program InheritedDemo;
+type
+  TAnimal = class
+    Name: string;
+    constructor Init(n: string);
+    begin Name := n; end;
+    function Speak: string;
+    begin Speak := '...'; end;
+    function Describe: string;
+    begin Describe := Name + ' says ' + Speak; end;
+  end;
+  TDog = class(TAnimal)
+    function Speak: string;
+    begin Speak := inherited Speak + ' (loud)'; end;
+    function Describe: string;
+    begin Describe := 'dog: ' + inherited Describe; end;
+  end;
+var
+  d: TDog;
+  s: string;
+begin
+  d := TDog.Init('rex');
+  s := d.Describe;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(
+        interp.get_variable_value("s"),
+        Some(Value::String("dog: rex says ... (loud)".to_string()))
+    );
+}
+
+#[test]
+fn test_inherited_constructor_and_bare_inherited() {
+    let src = r#"
+program InheritedCtor;
+type
+  TBase = class
+    V: integer;
+    constructor Create;
+    begin V := 1; end;
+    procedure Init;
+    begin V := V + 10; end;
+    function Get: integer;
+    begin Get := V; end;
+  end;
+  TChild = class(TBase)
+    constructor Create;
+    begin
+      inherited Create;
+      V := V + 100;
+    end;
+    procedure Init;
+    begin
+      inherited Init;
+      V := V + 1000;
+    end;
+  end;
+var
+  c: TChild;
+  r: integer;
+begin
+  c := TChild.Create;
+  c.Init;
+  r := c.Get;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("r"), Some(Value::Integer(1111)));
+}
+
+#[test]
+fn test_inherited_outside_method_errors() {
+    let src = r#"
+program Bad;
+begin
+  inherited;
+end.
+"#;
+    let mut parser = Parser::new(src);
+    let program = parser.parse_program().expect("parse should succeed");
+    let mut interp = Interpreter::new(false);
+    let err = interp.run_program(&program).expect_err("should fail");
+    assert!(format!("{:?}", err).contains("inherited"));
+}

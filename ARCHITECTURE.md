@@ -89,7 +89,7 @@ pascal-rs/
 │       ├── block.rs               # Block::empty(), Block::with_statements()
 │       └── string_utils.rs        # escape, unescape, case conversion
 │
-├── tests/                         # 181 integration tests across 19 files
+├── tests/                         # 184 integration tests across 19 files
 │   ├── run_example_tests.rs       # 20 example-pipeline tests
 │   ├── run_integration_tests.rs   # 10 end-to-end CLI tests
 │   ├── run_compiler_tests.rs      # 13 codegen tests
@@ -101,7 +101,7 @@ pascal-rs/
 │   ├── run_generics_tests.rs      # 4 generics tests
 │   ├── proptest_lexer.rs          # Property-based lexer fuzzing (2 tests)
 │   ├── proptest_parser.rs         # Property-based parser fuzzing (2 tests)
-│   ├── advanced_features_tests.rs # 14 Object Pascal feature tests
+│   ├── advanced_features_tests.rs # 17 Object Pascal feature tests
 │   ├── interpreter_edge_cases.rs  # 3 boundary tests
 │   ├── contract_tests.rs          # 3 contract / API tests
 │   ├── basic_test.rs              # 1 smoke test
@@ -221,7 +221,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 - **DRY**: Single unified `ast.rs`; `interpreter/` modularized into value / runtime / scoping / functions / builtins
 - **KISS**: Single crate, simple module boundaries, trait-based extensibility
-- **Testability**: 178 inline unit tests + 181 integration tests + 3 doctests = 362 tests; trait-based interfaces for swappable backends
+- **Testability**: 178 inline unit tests + 184 integration tests + 3 doctests = 365 tests; trait-based interfaces for swappable backends
 - **Performance**: `logos` for lexing, `rayon` for parallel compilation, SHA-256 incremental cache
 - **Mature module policy**: lexer, parser, ast, interpreter/value, optimizer, unit_codegen, build_system are frozen — extend via new modules, don't reshape
 

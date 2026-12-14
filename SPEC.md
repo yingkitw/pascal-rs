@@ -115,7 +115,7 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | Unary: `-`, `+`, `not` | ✅ | ✅ |
 | Function calls (incl. variadic `writeln`) | ✅ | ✅ |
 | Parenthesized `(expr)` | ✅ | ✅ |
-| `inherited` calls | ❌ (token only, not parsed) | ❌ |
+| `inherited` calls | ✅ | ✅ |
 | `is` / `as` runtime type checks | ✅ | ✅ |
 | `sizeof` | ✅ AST only | ❌ |
 | `@` (address-of) | ✅ AST only | ❌ |
@@ -150,7 +150,7 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `raise` | ✅ | ✅ |
 | `ClassName.Create(args)` instantiation | ✅ | ✅ |
 | `is` / `as` runtime type checks | ✅ | ✅ |
-| `inherited` calls | ❌ (token only, not parsed) | ❌ |
+| `inherited` calls | ✅ | ✅ (member + bare; parent-of-declaring-class lookup) |
 | inline class method bodies in `type` | ✅ | ✅ |
 
 ---
@@ -227,7 +227,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `run_type_checker_tests` | 10 | ✅ All passing |
 | `run_complex_validation_tests` | 9 | ✅ All passing |
 | `docs_sync` | 9 | ✅ All passing |
-| `advanced_features_tests` | 14 | ✅ All passing |
+| `advanced_features_tests` | 17 | ✅ All passing |
 | `test_harness` | 5 | ✅ All passing |
 | `run_generics_tests` | 4 | ✅ All passing |
 | `contract_tests` | 3 | ✅ All passing |
@@ -238,6 +238,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **362** | **✅ All passing** |
+| **Total** | **365** | **✅ All passing** |
 
 Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.

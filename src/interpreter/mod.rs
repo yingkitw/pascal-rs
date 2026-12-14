@@ -49,6 +49,9 @@ pub struct Interpreter {
     /// Stack of receiver objects for active method invocations (innermost last).
     /// Unqualified field reads/writes inside a method body resolve against the top.
     method_self: Vec<Value>,
+    /// Stack of `(declaring_class, method_name)` for active method invocations,
+    /// used to resolve `inherited` calls against the parent of the declaring class.
+    method_context: Vec<(String, String)>,
     pub debug_breakpoint_check: Option<DebugBreakpointCheck>,
     pub debug_breakpoint_handler: Option<DebugBreakpointHandler>,
 }
@@ -70,6 +73,7 @@ impl Interpreter {
             next_heap_id: 0,
             operator_registry: OperatorRegistry::new(),
             method_self: Vec::new(),
+            method_context: Vec::new(),
             debug_breakpoint_check: None,
             debug_breakpoint_handler: None,
         }
@@ -93,11 +97,11 @@ impl Interpreter {
                     // `ClassName.Constructor` used as a value (no argument list).
                     if let Some(class) = self.find_class(recv) {
                         let class_name = class.name.clone();
-                        let method = self.find_method(&class_name, member).ok_or_else(|| {
+                        let (decl_class, method) = self.find_method_ctx(&class_name, member).ok_or_else(|| {
                             anyhow::anyhow!("Class '{}' has no member '{}'", class_name, member)
                         })?;
                         if method.is_constructor {
-                            return self.instantiate_class(&class_name, &method, &[]);
+                            return self.instantiate_class(&class_name, &method, &[], &decl_class);
                         }
                         return Err(anyhow::anyhow!(
                             "Class method '{}' on '{}' requires an instance",
@@ -111,12 +115,20 @@ impl Interpreter {
             // method and not a field of the receiver object.
             if let Value::Object { class_name, fields, .. } = &recv_val
                 && !fields.contains_key(&member.to_lowercase())
-                && let Some(method) = self.find_method(class_name, member)
-                && method.block.is_some()
             {
-                let (result, _) =
-                    self.invoke_method(recv_val.clone(), &method, &[], Some(recv))?;
-                return Ok(result);
+                let class_name = class_name.clone();
+                if let Some((decl_class, method)) = self.find_method_ctx(&class_name, member)
+                    && method.block.is_some()
+                {
+                    let (result, _) = self.invoke_method(
+                        recv_val.clone(),
+                        &method,
+                        &[],
+                        Some(recv),
+                        &decl_class,
+                    )?;
+                    return Ok(result);
+                }
             }
             return Ok(Self::read_field_path(&recv_val, member));
         }
@@ -139,11 +151,12 @@ impl Interpreter {
         // Unqualified parameterless method call inside a method body (implicit self).
         if let Some(Value::Object { class_name, .. }) = self.method_self.last() {
             let class_name = class_name.clone();
-            if let Some(method) = self.find_method(&class_name, name)
+            if let Some((decl_class, method)) = self.find_method_ctx(&class_name, name)
                 && method.block.is_some()
             {
                 let obj = self.method_self.last().cloned().unwrap_or(Value::Nil);
-                let (result, _) = self.invoke_method(obj, &method, &[], Some("self"))?;
+                let (result, _) =
+                    self.invoke_method(obj, &method, &[], Some("self"), &decl_class)?;
                 return Ok(result);
             }
         }
@@ -947,7 +960,9 @@ impl Interpreter {
                     Err(anyhow::anyhow!("Invalid type cast to {}", type_name))
                 }
             },
-            Expr::Inherited { .. } => Err(anyhow::anyhow!("inherited is only valid inside a method body")),
+            Expr::Inherited { member } => {
+                self.call_inherited(member.as_deref(), &[])
+            },
             Expr::Lambda { params, body, return_type, .. } => {
                 // Capture the currently-visible variable environment.
                 let captured = self.runtime.all_scope_variables();
@@ -1048,6 +1063,14 @@ impl Interpreter {
 
     /// Call a built-in or user function
     pub fn call_function(&mut self, name: &str, args: &[Value]) -> Result<Value> {
+        // `inherited [Member][(args)]` dispatch.
+        if name == "inherited" || name.starts_with("inherited.") {
+            let member = name
+                .strip_prefix("inherited.")
+                .filter(|s| !s.is_empty());
+            return self.call_inherited(member, args);
+        }
+
         // `receiver.Method(...)` / `ClassName.Constructor(...)` dispatch.
         if name.contains('.') {
             return self.call_dotted(name, args);
@@ -1140,9 +1163,10 @@ impl Interpreter {
             // Unqualified method call inside a method body (implicit self).
             if let Some(Value::Object { class_name, .. }) = self.method_self.last() {
                 let class_name = class_name.clone();
-                if let Some(method) = self.find_method(&class_name, name) {
+                if let Some((decl_class, method)) = self.find_method_ctx(&class_name, name) {
                     let obj = self.method_self.last().cloned().unwrap_or(Value::Nil);
-                    let (result, _) = self.invoke_method(obj, &method, args, Some("self"))?;
+                    let (result, _) =
+                        self.invoke_method(obj, &method, args, Some("self"), &decl_class)?;
                     return Ok(result);
                 }
             }
@@ -1161,10 +1185,11 @@ impl Interpreter {
                     unreachable!()
                 };
                 let class_name = class_name.clone();
-                let method = self.find_method(&class_name, member).ok_or_else(|| {
+                let (decl_class, method) = self.find_method_ctx(&class_name, member).ok_or_else(|| {
                     anyhow::anyhow!("Class '{}' has no method '{}'", class_name, member)
                 })?;
-                let (result, _) = self.invoke_method(recv_val, &method, args, Some(recv))?;
+                let (result, _) =
+                    self.invoke_method(recv_val, &method, args, Some(recv), &decl_class)?;
                 Ok(result)
             }
             Ok(_) => Err(anyhow::anyhow!("'{}' is not an object", recv)),
@@ -1172,11 +1197,11 @@ impl Interpreter {
                 // `ClassName.Member(...)`: only constructors are callable this way.
                 if let Some(class) = self.find_class(recv) {
                     let class_name = class.name.clone();
-                    let method = self.find_method(&class_name, member).ok_or_else(|| {
+                    let (decl_class, method) = self.find_method_ctx(&class_name, member).ok_or_else(|| {
                         anyhow::anyhow!("Class '{}' has no method '{}'", class_name, member)
                     })?;
                     if method.is_constructor {
-                        return self.instantiate_class(&class_name, &method, args);
+                        return self.instantiate_class(&class_name, &method, args, &decl_class);
                     }
                     return Err(anyhow::anyhow!(
                         "Class method '{}' on '{}' requires an instance",
@@ -1197,7 +1222,9 @@ impl Interpreter {
 
     /// Find a method by name, walking the inheritance chain from `class_name`
     /// upward so the most-derived override wins (virtual dispatch).
-    fn find_method(&self, class_name: &str, method_name: &str) -> Option<MethodDecl> {
+    /// Returns `(declaring_class_name, method)` — the class the method was
+    /// found in, needed for `inherited` dispatch.
+    fn find_method_ctx(&self, class_name: &str, method_name: &str) -> Option<(String, MethodDecl)> {
         let mut current = class_name.to_string();
         let mut seen = std::collections::HashSet::new();
         while seen.insert(current.to_lowercase()) {
@@ -1207,11 +1234,39 @@ impl Interpreter {
                 .iter()
                 .find(|m| m.name.eq_ignore_ascii_case(method_name))
             {
-                return Some(m.clone());
+                return Some((class.name.clone(), m.clone()));
             }
             current = class.parent.clone()?;
         }
         None
+    }
+
+    /// Dispatch an `inherited [Member][(args)]` call: resolves `member` (or the
+    /// current method when omitted) starting from the parent of the class that
+    /// declared the currently executing method.
+    fn call_inherited(&mut self, member: Option<&str>, args: &[Value]) -> Result<Value> {
+        let (declaring_class, current_method) = self
+            .method_context
+            .last()
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("inherited is only valid inside a method body"))?;
+        let method_name = member.unwrap_or(&current_method).to_string();
+        let parent = self
+            .find_class(&declaring_class)
+            .and_then(|c| c.parent.clone())
+            .ok_or_else(|| anyhow::anyhow!("class '{}' has no parent", declaring_class))?;
+        let (decl_class, method) = self
+            .find_method_ctx(&parent, &method_name)
+            .ok_or_else(|| {
+                anyhow::anyhow!("no inherited method '{}' in parent of '{}'", method_name, declaring_class)
+            })?;
+        let obj = self
+            .method_self
+            .last()
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("inherited is only valid inside a method body"))?;
+        let (result, _) = self.invoke_method(obj, &method, args, Some("self"), &decl_class)?;
+        Ok(result)
     }
 
     /// Create a `Value::Object` with default field values (inherited fields
@@ -1221,6 +1276,7 @@ impl Interpreter {
         class_name: &str,
         constructor: &MethodDecl,
         args: &[Value],
+        declaring_class: &str,
     ) -> Result<Value> {
         let mut chain = Vec::new();
         let mut current = class_name.to_string();
@@ -1253,7 +1309,8 @@ impl Interpreter {
             class_name: class_name.to_string(),
             fields,
         };
-        let (_, final_self) = self.invoke_method(obj, constructor, args, None)?;
+        let (_, final_self) =
+            self.invoke_method(obj, constructor, args, None, declaring_class)?;
         Ok(final_self)
     }
 
@@ -1269,6 +1326,7 @@ impl Interpreter {
         method: &MethodDecl,
         args: &[Value],
         writeback: Option<&str>,
+        declaring_class: &str,
     ) -> Result<(Value, Value)> {
         if method.parameters.len() != args.len() {
             return Err(anyhow::anyhow!(
@@ -1287,10 +1345,13 @@ impl Interpreter {
         };
 
         self.method_self.push(receiver);
+        self.method_context
+            .push((declaring_class.to_string(), method.name.clone()));
         self.scope_manager.enter_scope();
         self.runtime.enter_scope();
         if let Err(e) = self.declare_block_vars(&body) {
             self.method_self.pop();
+            self.method_context.pop();
             self.runtime.exit_scope();
             self.scope_manager.exit_scope();
             return Err(e);
@@ -1321,6 +1382,7 @@ impl Interpreter {
 
         // Pop before write-back so `self.x` paths target the enclosing frame.
         let final_self = self.method_self.pop().unwrap_or(Value::Nil);
+        self.method_context.pop();
         self.runtime.exit_scope();
         self.scope_manager.exit_scope();
         // Write back after exiting the method scope: `set_variable` targets the
@@ -1341,10 +1403,11 @@ impl Interpreter {
         }
     }
 
-    /// Call a procedure (function that returns Nil)
+    /// Call a procedure (function that returns Nil). Object results are
+    /// tolerated so constructor calls like `inherited Create;` work as statements.
     pub fn call_procedure(&mut self, name: &str, args: &[Value]) -> Result<()> {
         let result = self.call_function(name, args)?;
-        if result != Value::Nil {
+        if result != Value::Nil && !matches!(result, Value::Object { .. }) {
             return Err(anyhow::anyhow!("Procedure {} returned a value", name));
         }
         Ok(())
