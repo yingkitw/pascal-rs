@@ -12,12 +12,12 @@
 |---|---|---|
 | Correctness & coverage | **5/5** | `cargo test` green 373/373 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
 | Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution all match Pascal semantics; no FPC conformance test suite yet |
-| Maintainability | **3/5** | no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing; doc-test sync enforced by `tests/docs_sync.rs`; `cargo clippy --all-targets` now reports **0 warnings** (2026-12-14); `cargo fmt --check` fails repo-wide — pre-existing rustfmt drift, tracked in MEMORY.md §13 |
+| Maintainability | **4/5** | `cargo clippy --all-targets` **0 warnings** on Rust 1.100 (verified 2026-12-14); `cargo fmt --check` clean repo-wide + enforced in CI (dedicated fmt commit 2026-12-14); doc-test sync enforced by `tests/docs_sync.rs`; no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing |
 | Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-14 audit); `tests/docs_sync.rs` enforces counts + CLI surface |
 | Wiring & ergonomics | **4/5** | All 19 CLI subcommands wired (`src/main.rs` `Commands` enum); LSP/MCP/profiler/leak-check/watch/gui surfaces all exposed via feature flags; `pascal mcp-server` runs over stdio with `--features mcp`; CI on push/PR (build, test, doctest, clippy `-D warnings`, cargo audit) |
 | Footprint | **5/5** | ~3 MB release binary; 16 direct prod deps, all lean; `default = []` keeps LSP/MCP/GUI code paths out by default |
 
-**Total: 26/30.** Weakest dimension: **maintainability (3/5)**.
+**Total: 27/30.** Weakest dimension: **maintainability (4/5)** and language fidelity (4/5).
 
 **Next-up from this scorecard** (highest leverage, smallest blast radius):
 1. `tests/docs_sync.rs` — enforces test-count + module-list reconciliation (done 2026-09-16)
@@ -229,6 +229,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [ ] Cloud compilation service with remote caching
 - [ ] Plugin system for extending compiler functionality
 - [x] Foreign function interface (FFI) for C/C++ libraries — `src/ffi.rs`, wired into interpreter
+- [ ] Migrate off `bincode` 1.x — unmaintained (RUSTSEC-2025-0141, INFO); dependabot PR #5 (bincode 3.0) is API-breaking: `src/ppu.rs` uses v1 `serialize`/`deserialize` and the .ppu format would change. Candidates: bincode 3 serde API, postcard, rkyv — needs a format-version decision
 - [ ] Database connectivity libraries (SQL, NoSQL)
 - [ ] HTTP client and server libraries
 - [ ] GUI framework bindings (Qt, GTK, wxWidgets)
@@ -350,4 +351,5 @@ See `AGENTS.md` for the full development loop. Each entry here records a notable
 | 2026-12-14 | Indexed properties | `parse_property_decl` fills `is_indexed`/`index_parameters` (`property P[I: T; J: T]: R`). Runtime: `eval_expr` intercepts `__index__` pre-eval via `flatten_index_root`+`try_indexed_property_read`; `execute_stmt` `__index__` assignment branch tries `try_indexed_property_write` first; `read_property`/`write_property` take `index_args` (setter = subscripts + value). +2 tests → 372 total. |
 | 2026-12-14 | Object/record field-array element writes | `try_object_field_index_write` in the `__index__` assignment branch: `Data[i] := v` (method field of self), `self.Data[i]`, `obj.Field[i]`, `a.b.Field[i]` now mutate through the owning composite (`set_element_at` made `pub(crate)`); scope variables still shadow fields. Fixes gap found during indexed-property work. +1 test → 373 total. |
 | 2026-12-14 | rustfmt drift cleanup + fmt CI gate | `cargo +1.100.0 fmt` (rustfmt 1.11, matches CI stable) — 69 files, ~2.3k lines, whitespace/import-order only; `cargo fmt --check` step + rustfmt component added to CI. MEMORY.md §13 drift row marked resolved. Verified `cargo +1.100.0 test` 373/373. |
+| 2026-12-14 | Dependabot PR triage + dep bumps | sha2 0.11 + criterion 0.8 landed on main (2da2a90) — required code fixes: `Sha256::digest` lost `LowerHex` → shared `to_hex_lower` helper; `criterion::black_box` deprecated → `std::hint::black_box`. Closed #1 (cocoa dep removed), #3/#4 (superseded). #5 bincode 3.0 left open — API-breaking, .ppu format change, tracked as TODO item. Scorecard: maintainability 3→4/5 (fmt gate live). |
 | 2026-12-14 | CI workflow + stale-checkbox sweep | Added `.github/workflows/ci.yml` (checkout → stable toolchain + clippy → `cargo build --all-targets` → `cargo test` → `cargo test --doc` → `cargo clippy --all-targets -- -D warnings`; rust-cache; no `cargo fmt` gate — repo-wide rustfmt drift documented in MEMORY.md §13). Checkbox audit: lambdas were already implemented (`Expr::Lambda`/`call_closure` + tests) → marked done; `destructor` bodies already dispatch as ordinary method calls (`c.Destroy` verified) → reworded to reflect only automatic destruction is missing. |
