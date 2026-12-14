@@ -648,3 +648,38 @@ end.
     let interp = run_source(src);
     assert_eq!(interp.get_variable_value("r"), Some(Value::Integer(49)));
 }
+
+#[test]
+fn test_object_field_array_element_writes() {
+    let src = r#"
+program FieldArr;
+type
+  TBag = class
+    Data: array[1..5] of integer;
+    constructor Create;
+    begin
+      Data[1] := 10; Data[2] := 20;
+    end;
+    procedure Fill;
+    begin
+      Data[3] := 30;
+      self.Data[4] := 40;
+    end;
+    function Sum: integer;
+    begin
+      Sum := Data[1] + Data[2] + Data[3] + Data[4];
+    end;
+  end;
+var
+  b: TBag;
+  s: integer;
+begin
+  b := TBag.Create;
+  b.Fill;
+  b.Data[5] := 50;
+  s := b.Sum + b.Data[5];
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("s"), Some(Value::Integer(150)));
+}

@@ -135,7 +135,7 @@ impl RuntimeEnvironment {
         Err(anyhow::anyhow!("Undefined variable: {}", name))
     }
 
-    fn set_element_at(val: &mut Value, indices: &[i64], value: Value) -> Result<()> {
+    pub(crate) fn set_element_at(val: &mut Value, indices: &[i64], value: Value) -> Result<()> {
         if indices.is_empty() {
             *val = value;
             return Ok(());

@@ -100,7 +100,8 @@ profile/
 /book/
 
 # CARGO_HOME
-.cargo/
+.cargo/*
+!.cargo/audit.toml
 
 # Rustfmt backup files
 **/*.rs.bk

@@ -16,9 +16,9 @@
 use std::fs;
 use std::path::Path;
 
-const EXPECTED_TESTS: usize = 372;
+const EXPECTED_TESTS: usize = 373;
 const EXPECTED_UNIT_TESTS: usize = 178;
-const EXPECTED_INTEGRATION_TESTS: usize = 191;
+const EXPECTED_INTEGRATION_TESTS: usize = 192;
 const EXPECTED_DOCTESTS: usize = 3;
 // Documented in the file header; the assertion reads "6 units" by string match,
 // not by comparing this constant. Keep this here as the single source of truth
@@ -78,7 +78,14 @@ fn test_count_appears_in_todo() {
 
 #[test]
 fn test_count_appears_in_memory() {
-    let memory = read_root_doc("MEMORY.md");
+    // MEMORY.md is gitignored ("agent development loop — not for distribution"),
+    // so it only exists in local checkouts; skip when absent (e.g. CI).
+    let path = repo_root().join("MEMORY.md");
+    if !path.exists() {
+        return;
+    }
+    let memory = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("failed to read {}: {}", path.display(), e));
     assert!(
         memory.contains(&EXPECTED_TESTS.to_string()),
         "MEMORY.md should mention {} tests",
@@ -127,8 +134,14 @@ fn stdlib_unit_count_appears_in_readme() {
 
 #[test]
 fn docs_reference_memory_md() {
+    // AGENTS.md is gitignored like MEMORY.md — only enforce where present.
     for name in &["AGENTS.md", "TODO.md"] {
-        let content = read_root_doc(name);
+        let path = repo_root().join(name);
+        if !path.exists() {
+            continue;
+        }
+        let content = fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("failed to read {}: {}", path.display(), e));
         assert!(
             content.contains("MEMORY.md"),
             "{} should reference MEMORY.md (see AGENTS.md Memory System section)",

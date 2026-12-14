@@ -571,6 +571,11 @@ impl Interpreter {
                             let indices: Vec<i64> = index_exprs.iter()
                                 .map(|e| self.eval_expr(e)?.as_integer())
                                 .collect::<Result<_>>()?;
+                            // Object/record field element write:
+                            // `obj.Field[i] := v` or `Field[i] := v` in a method.
+                            if self.try_object_field_index_write(root_name, &indices, val.clone())? {
+                                return Ok(());
+                            }
                             self.runtime.set_nested_element(root_name, &indices, val)?;
                         } else {
                             return Err(anyhow::anyhow!("Unsupported assignment target"));
@@ -1391,6 +1396,50 @@ impl Interpreter {
             .collect::<Result<Vec<_>>>()?;
         self.write_property(&recv_val, &class_name, &prop, &indices, value, Some(recv))?;
         Ok(true)
+    }
+
+    /// Element write through an object/record field: `obj.Field[i] := v`,
+    /// `a.b.Field[i] := v`, or unqualified `Field[i] := v` inside a method
+    /// (field of `self`). `set_nested_element` only sees scope variables, so
+    /// these route through the owning composite value. Returns `Ok(false)`
+    /// when `root` is not a composite field (caller falls back).
+    fn try_object_field_index_write(
+        &mut self,
+        root: &str,
+        indices: &[i64],
+        value: Value,
+    ) -> Result<bool> {
+        // A scope variable of this name wins — locals shadow fields.
+        if self.runtime.get_variable_value(root).is_some() {
+            return Ok(false);
+        }
+        if let Some((recv, field)) = root.rsplit_once('.') {
+            let Ok(mut recv_val) = self.eval_variable(recv) else {
+                return Ok(false);
+            };
+            let fields = match &mut recv_val {
+                Value::Object { fields, .. } | Value::Record { fields, .. } => fields,
+                _ => return Ok(false),
+            };
+            let Some(slot) = fields.get_mut(&field.to_lowercase()) else {
+                return Ok(false);
+            };
+            RuntimeEnvironment::set_element_at(slot, indices, value)?;
+            self.assign_variable(recv, recv_val)?;
+            return Ok(true);
+        }
+        // Unqualified name inside a method body: field of the receiver.
+        if let Some(obj) = self.method_self.last_mut() {
+            let fields = match obj {
+                Value::Object { fields, .. } | Value::Record { fields, .. } => fields,
+                _ => return Ok(false),
+            };
+            if let Some(slot) = fields.get_mut(&root.to_lowercase()) {
+                RuntimeEnvironment::set_element_at(slot, indices, value)?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Flatten nested `__index__` calls down to a variable root, collecting

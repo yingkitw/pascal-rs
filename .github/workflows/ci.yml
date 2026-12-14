@@ -35,6 +35,9 @@ jobs:
   audit:
     name: Dependency Audit
     runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      checks: write
     steps:
       - uses: actions/checkout@v4
 

@@ -1,0 +1,15 @@
+# cargo-audit configuration — see docs/SECURITY.md
+#
+# RUSTSEC-2026-0194 / RUSTSEC-2026-0195 (quick-xml DoS):
+# Only reachable via the optional `profile` feature: pprof → inferno 0.11 →
+# quick-xml 0.26. pascal-rs uses inferno solely to *emit* flamegraph SVG from
+# its own profiler output; the vulnerable quick-xml code paths (NsReader
+# namespace handling, duplicate-attribute checks) are only exercised when
+# *importing* foreign XML, which never happens here. No fix exists upstream:
+# pprof 0.15 still requires inferno ^0.11; inferno 0.12 (quick-xml ^0.41,
+# patched) is incompatible. Revisit when pprof bumps inferno.
+[advisories]
+ignore = [
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]
