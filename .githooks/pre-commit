@@ -1,0 +1,15 @@
+#!/bin/sh
+# Local guardrail mirroring the CI lint job (.github/workflows/ci.yml).
+# Fast-fail order: fmt (seconds) before clippy (tens of seconds warm).
+# Bypass with `git commit --no-verify` when you truly mean it — CI will still catch it.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+echo "==> cargo fmt --check"
+cargo fmt --check
+
+echo "==> cargo clippy --all-targets -- -D warnings"
+cargo clippy --all-targets -- -D warnings
+
+echo "pre-commit: OK"

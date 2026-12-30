@@ -1382,7 +1382,7 @@ fn run_mcp_server() -> Result<()> {
         } else {
             // Try as compile request
             if let Ok(request) =
-                serde_json::from_str::<pascal::mcp_server::CompileRequest>(&input.trim())
+                serde_json::from_str::<pascal::mcp_server::CompileRequest>(input.trim())
             {
                 let resp = server.handle_compile(request);
                 println!("{}", serde_json::to_string(&resp).unwrap());

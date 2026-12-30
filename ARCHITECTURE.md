@@ -89,7 +89,7 @@ pascal-rs/
 │       ├── block.rs               # Block::empty(), Block::with_statements()
 │       └── string_utils.rs        # escape, unescape, case conversion
 │
-├── tests/                         # 216 integration tests across 20 files
+├── tests/                         # 218 integration tests across 20 files
 │   ├── run_example_tests.rs       # 21 example-pipeline tests
 │   ├── run_integration_tests.rs   # 10 end-to-end CLI tests
 │   ├── run_compiler_tests.rs      # 13 codegen tests
@@ -221,7 +221,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 - **DRY**: Single unified `ast.rs`; `interpreter/` modularized into value / runtime / scoping / functions / builtins + registry / exec / eval / calls / ops impl splits; parser declarations split into decl / decl_units / decl_classes / decl_procs / decl_types
 - **KISS**: Single crate, simple module boundaries, trait-based extensibility
-- **Testability**: 214 inline unit tests + 216 integration tests + 3 doctests = 433 tests; trait-based interfaces for swappable backends
+- **Testability**: 214 inline unit tests + 218 integration tests + 3 doctests = 435 tests; trait-based interfaces for swappable backends
 - **Performance**: `logos` for lexing, `rayon` for parallel compilation, SHA-256 incremental cache
 - **Mature module policy**: lexer, parser, ast, interpreter/value, optimizer, unit_codegen, build_system are frozen — extend via new modules, don't reshape
 

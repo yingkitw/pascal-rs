@@ -3,7 +3,7 @@
 //! This example demonstrates how to use the MCP server interface
 //! for parallel compilation of Pascal modules.
 
-use pascal::{CompileRequest, McpServer, McpServerBuilder, StatusRequest};
+use pascal::{CompileRequest, McpServerBuilder, StatusRequest};
 
 fn main() {
     println!("=== Pascal Compiler - MCP Server Examples ===\n");

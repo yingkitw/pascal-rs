@@ -1,6 +1,6 @@
 # Test Suite
 
-pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integration tests** under `tests/`, **property-based fuzzing** with `proptest`, and **Criterion benchmarks** under `benches/`. Total: **377 passing** (178 unit + 196 integration + 3 doctests), enforced across the root docs by `tests/docs_sync.rs`.
+pascal-rs uses a layered test strategy: **inline unit tests** in `src/`, **integration tests** under `tests/`, **property-based fuzzing** with `proptest`, and **Criterion benchmarks** under `benches/`. Total: **435 passing** (214 unit + 218 integration + 3 doctests), enforced across the root docs by `tests/docs_sync.rs`.
 
 ## Test Counts (verified by `cargo test`)
 
@@ -90,7 +90,7 @@ cargo bench --bench interpreter_bench     # Run interpreter benchmark
 
 ## Updating Test Counts
 
-Test counts in `README.md`, `SPEC.md`, `TODO.md`, `ARCHITECTURE.md`, and `MEMORY.md` must agree with the actual `cargo test` output. `tests/docs_sync.rs` fails the suite if they drift — update all five docs **and** its `EXPECTED_*` constants together whenever you add or remove tests.
+Test counts in `README.md`, `SPEC.md`, `TODO.md`, `ARCHITECTURE.md`, and `MEMORY.md` must agree with the actual `cargo test` output. `tests/docs_sync.rs` fails the suite if they drift — update all five docs **and** its `EXPECTED_*` constants together whenever you add or remove tests. The crate `description` in `Cargo.toml` is also checked (it is outside the usual `.md` sweep), as is feature liveness: every declared feature / optional dependency must be referenced somewhere in `src/`, another feature, or the alias allowlist in `docs_sync.rs` — the dead `debug = ["gimli"]` feature shipped for months before this guard existed.
 
 ## Coverage
 

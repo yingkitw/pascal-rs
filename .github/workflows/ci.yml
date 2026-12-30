@@ -23,8 +23,16 @@ jobs:
       - name: Format check
         run: cargo fmt --check
 
-      - name: Clippy
+      - name: Clippy (default features)
         run: cargo clippy --all-targets -- -D warnings
+
+      # Feature-gated modules (lsp/mcp/profile/async loader) are invisible to
+      # the default-features gate above — dead fields and activated-but-unused
+      # deps only warn when these features compile. gui stays local-only (GL /
+      # system deps on runners are unverified). Verified locally with the same
+      # command before landing.
+      - name: Clippy (feature-gated modules)
+        run: cargo clippy --all-targets --features lsp,mcp,profile,async -- -D warnings
 
   test:
     name: Test (${{ matrix.os }})

@@ -9,6 +9,11 @@ git clone https://github.com/yingkitw/pascal-rs
 cd pascal-rs
 cargo build
 cargo test
+
+# Optional but recommended: enable the pre-commit lint guardrail
+# (runs `cargo fmt --check` + `cargo clippy -D warnings` before every commit,
+# mirroring the CI lint job; bypass with `git commit --no-verify`).
+git config core.hooksPath .githooks
 ```
 
 ## Before submitting

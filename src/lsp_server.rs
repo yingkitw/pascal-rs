@@ -83,7 +83,6 @@ impl LanguageServer for PascalLanguageServer {
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 ..Default::default()
             },
-            ..Default::default()
         })
     }
 
@@ -148,7 +147,7 @@ impl LanguageServer for PascalLanguageServer {
                     label: c.label,
                     kind: Some(completion_kind_to_lsp(c.kind)),
                     detail: c.detail,
-                    documentation: c.documentation.map(|d| Documentation::String(d)),
+                    documentation: c.documentation.map(Documentation::String),
                     ..Default::default()
                 })
                 .collect();

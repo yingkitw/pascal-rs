@@ -231,7 +231,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `run_integration_tests` | 10 | ✅ All passing |
 | `run_type_checker_tests` | 10 | ✅ All passing |
 | `run_complex_validation_tests` | 9 | ✅ All passing |
-| `docs_sync` | 9 | ✅ All passing |
+| `docs_sync` | 11 | ✅ All passing |
 | `advanced_features_tests` | 25 | ✅ All passing |
 | `test_harness` | 5 | ✅ All passing |
 | `run_generics_tests` | 8 | ✅ All passing |
@@ -243,6 +243,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **433** | **✅ All passing** |
+| **Total** | **435** | **✅ All passing** |
 
 Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.

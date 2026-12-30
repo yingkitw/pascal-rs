@@ -5,6 +5,11 @@
 //!   - the list of top-level CLI subcommands
 //!   - the stdlib unit count
 //!
+//! plus manifest guards that keep Cargo.toml honest:
+//!   - the crate `description` mentions the current test count
+//!   - every declared feature / optional dependency is actually referenced
+//!     (the dead `debug = ["gimli"]` class)
+//!
 //! If any drift, this test fails. Update all five docs in one commit and bump
 //! `EXPECTED_TESTS` here. The mathr sibling project uses the same pattern
 //! (see `../mathr/tests/docs_sync.rs` for the reference).
@@ -16,9 +21,9 @@
 use std::fs;
 use std::path::Path;
 
-const EXPECTED_TESTS: usize = 433;
+const EXPECTED_TESTS: usize = 435;
 const EXPECTED_UNIT_TESTS: usize = 214;
-const EXPECTED_INTEGRATION_TESTS: usize = 216;
+const EXPECTED_INTEGRATION_TESTS: usize = 218;
 const EXPECTED_DOCTESTS: usize = 3;
 // Documented in the file header; the assertion reads "6 units" by string match,
 // not by comparing this constant. Keep this here as the single source of truth
@@ -175,5 +180,115 @@ fn docs_describe_mcp_server_cli() {
                 );
             }
         }
+    }
+}
+
+// ===== Manifest guards (Cargo.toml is not a .md doc — the checks above never
+// saw it, which is how "355 automated tests" drifted in the crate description
+// for a month and how the dead `debug = ["gimli"]` feature survived audits) =====
+
+#[test]
+fn manifest_description_mentions_current_test_count() {
+    let manifest = read_root_doc("Cargo.toml");
+    assert!(
+        manifest.contains(&EXPECTED_TESTS.to_string()),
+        "Cargo.toml [package].description should mention the current test count ({}) — \
+         sweep it whenever the suite size changes (it is outside docs_sync's usual .md scope)",
+        EXPECTED_TESTS
+    );
+}
+
+#[test]
+fn declared_features_and_optional_deps_are_alive() {
+    // Executable encoding of the `debug = ["gimli"]` lesson (MEMORY.md §11):
+    // a feature nothing references is dead surface that still costs lockfile
+    // entries. Liveness = gated somewhere in src/ via cfg(feature = "F"),
+    // listed in another feature's activation list, or on the explicit
+    // allowlist below (aggregate/enablement aliases, with reasons).
+    let raw = read_root_doc("Cargo.toml");
+    let manifest: toml::Table = raw.parse().expect("Cargo.toml parses as TOML");
+    let features = manifest
+        .get("features")
+        .and_then(|f| f.as_table())
+        .expect("Cargo.toml [features] table")
+        .clone();
+    let deps = manifest
+        .get("dependencies")
+        .and_then(|d| d.as_table())
+        .expect("Cargo.toml [dependencies] table")
+        .clone();
+
+    // Collect all cfg(feature = "...") references across src/ (recursive).
+    fn collect_rs(dir: &Path, out: &mut String) {
+        for entry in fs::read_dir(dir).expect("src/ readable").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect_rs(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs")
+                && let Ok(source) = fs::read_to_string(&path)
+            {
+                out.push_str(&source);
+            }
+        }
+    }
+    let mut src_sources = String::new();
+    collect_rs(&repo_root().join("src"), &mut src_sources);
+
+    // Features activated by other features (e.g. full = ["lsp", "mcp", "gui"]).
+    let listed_by_feature: Vec<String> = features
+        .values()
+        .filter_map(|v| v.as_array())
+        .flatten()
+        .filter_map(|item| item.as_str())
+        .map(str::to_string)
+        .collect();
+
+    const ALIAS_FEATURES: &[(&str, &str)] = &[
+        // User-facing aggregate (`--features full`); enables lsp + mcp + gui.
+        ("full", "aggregate feature"),
+        // Enables the optional tokio dep without pulling lsp; the async module
+        // loader code gates on the implicit `feature = "tokio"` instead.
+        ("async", "dep-enablement alias for tokio"),
+    ];
+
+    for name in features.keys() {
+        if name == "default" {
+            continue;
+        }
+        let cfg_referenced = src_sources.contains(&format!("feature = \"{}\"", name));
+        let listed = listed_by_feature.iter().any(|f| f == name);
+        let aliased = ALIAS_FEATURES.iter().any(|(n, _)| n == name);
+        assert!(
+            cfg_referenced || listed || aliased,
+            "feature `{}` is dead: no cfg(feature = \"{}\") anywhere in src/, \
+             not listed by any other feature, and not on the alias allowlist. \
+             Remove it or wire it up — the dead `debug = [\"gimli\"]` feature \
+             shipped for months because nothing caught this.",
+            name,
+            name
+        );
+    }
+
+    // An optional dependency activated by no feature is the gimli failure
+    // shape: declared, never compiled, lockfile weight only.
+    for (dep, val) in deps.iter() {
+        let optional = val
+            .as_table()
+            .and_then(|t| t.get("optional"))
+            .and_then(|o| o.as_bool())
+            .unwrap_or(false);
+        if !optional {
+            continue;
+        }
+        let activated = listed_by_feature
+            .iter()
+            .any(|f| f == dep || f == &format!("dep:{}", dep));
+        assert!(
+            activated,
+            "optional dependency `{}` is activated by no [features] entry — \
+             dead weight in Cargo.lock (gimli shipped like this for months). \
+             Delete it or wire it into a feature.",
+            dep
+        );
     }
 }

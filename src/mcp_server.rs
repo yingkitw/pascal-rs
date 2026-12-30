@@ -243,7 +243,9 @@ mod tests {
 
         let response = server.handle_compile(request);
         assert_eq!(response.compiled.len(), 0);
-        assert!(response.duration_ms >= 0);
+        // duration_ms is unsigned — a `>= 0` assert would be tautological
+        // (clippy::absurd_extreme_comparisons); non-negativity is guaranteed
+        // by the type.
     }
 
     #[test]
