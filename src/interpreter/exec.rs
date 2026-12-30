@@ -120,7 +120,7 @@ impl Interpreter {
                             Value::Integer(i) => Value::Integer(i + delta),
                             _ => return Err(anyhow::anyhow!("inc requires integer variable")),
                         };
-                        self.runtime.set_variable(var_name, new_val);
+                        self.runtime.set_variable(&var_name, new_val);
                     }
                 } else if name_lower == "dec" {
                     if let Some(first) = arguments.first() {
@@ -141,15 +141,14 @@ impl Interpreter {
                             Value::Integer(i) => Value::Integer(i - delta),
                             _ => return Err(anyhow::anyhow!("dec requires integer variable")),
                         };
-                        self.runtime.set_variable(var_name, new_val);
+                        self.runtime.set_variable(&var_name, new_val);
                     }
                 } else if name_lower == "new" {
                     // New(p): allocate a heap slot and bind its id to p.
                     match arguments.first() {
                         Some(Expr::Variable(var_name)) => {
                             let id = self.heap_alloc(Value::Nil);
-                            self.runtime
-                                .set_variable(var_name.clone(), Value::Pointer(id));
+                            self.runtime.set_variable(var_name, Value::Pointer(id));
                         }
                         _ => return Err(anyhow::anyhow!("new requires a pointer variable")),
                     }
@@ -160,7 +159,7 @@ impl Interpreter {
                         {
                             self.heap.remove(&id);
                         }
-                        self.runtime.set_variable(var_name.clone(), Value::Nil);
+                        self.runtime.set_variable(var_name, Value::Nil);
                     } else {
                         return Err(anyhow::anyhow!("dispose requires a pointer variable"));
                     }
@@ -176,7 +175,7 @@ impl Interpreter {
                         match self.runtime.get_variable_value(var_name) {
                             Some(Value::String(s)) => {
                                 self.runtime.set_variable(
-                                    var_name.clone(),
+                                    var_name,
                                     Value::String(s.chars().take(new_len as usize).collect()),
                                 );
                             }
@@ -189,7 +188,7 @@ impl Interpreter {
                                 let mut new_elements = elements.clone();
                                 new_elements.resize(new_size, Value::Nil);
                                 self.runtime.set_variable(
-                                    var_name.clone(),
+                                    var_name,
                                     Value::Array {
                                         elements: new_elements,
                                         lower_bound,
@@ -264,16 +263,14 @@ impl Interpreter {
 
                 if matches!(direction, ForDirection::To) {
                     for i in start_num..=end_num {
-                        self.runtime
-                            .set_variable(var_name.clone(), Value::Integer(i));
-                        for stmt in body.clone() {
-                            self.execute_stmt(&stmt)?;
+                        self.runtime.set_variable(var_name, Value::Integer(i));
+                        for stmt in body {
+                            self.execute_stmt(stmt)?;
                         }
                     }
                 } else {
                     for i in (end_num..=start_num).rev() {
-                        self.runtime
-                            .set_variable(var_name.clone(), Value::Integer(i));
+                        self.runtime.set_variable(var_name, Value::Integer(i));
                         for stmt in body {
                             self.execute_stmt(stmt)?;
                         }
@@ -375,7 +372,7 @@ impl Interpreter {
                 if let Value::Record { fields, .. } | Value::Object { fields, .. } = var_val {
                     self.scope_manager.enter_scope();
                     for (k, v) in fields {
-                        self.runtime.set_variable(k.clone(), v.clone());
+                        self.runtime.set_variable(&k, v.clone());
                     }
                     for stmt in statements {
                         self.execute_stmt(stmt)?;

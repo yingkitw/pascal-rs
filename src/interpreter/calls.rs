@@ -46,7 +46,7 @@ impl Interpreter {
             self.scope_manager.enter_scope();
             self.runtime.enter_scope();
             for (param, arg) in user_func.params().iter().zip(args.iter()) {
-                self.runtime.set_variable(param.0.clone(), arg.clone());
+                self.runtime.set_variable(&param.0, arg.clone());
             }
 
             let is_function = user_func.is_function();
@@ -62,12 +62,12 @@ impl Interpreter {
                     "string" => Value::String("".to_string()),
                     _ => Value::Nil,
                 };
-                self.runtime.set_variable(func_name_lower.clone(), default);
+                self.runtime.set_variable(&func_name_lower, default);
             }
 
-            // Execute function body
-            let body_statements = user_func.body().statements.clone();
-            let body_result = self.execute_block_stmts(&body_statements);
+            // Execute function body — `user_func` is an owned `Rc`, so the
+            // body borrows from the local handle, not from `self`; no clone.
+            let body_result = self.execute_block_stmts(&user_func.body().statements);
 
             // Read return value before exiting scope
             let return_value = if is_function {
@@ -207,7 +207,10 @@ impl Interpreter {
     /// Case-insensitive function-registry lookup (Pascal identifiers are
     /// case-insensitive; registry keys keep source spelling). Returns the
     /// registered key along with the function.
-    pub(super) fn find_function_ci(&self, name: &str) -> Option<(String, UserFunction)> {
+    pub(super) fn find_function_ci(
+        &self,
+        name: &str,
+    ) -> Option<(String, std::rc::Rc<UserFunction>)> {
         self.functions
             .function_names()
             .into_iter()
@@ -708,12 +711,11 @@ impl Interpreter {
             return Err(e);
         }
         for (param, arg) in method.parameters.iter().zip(args.iter()) {
-            self.runtime.set_variable(param.name.clone(), arg.clone());
+            self.runtime.set_variable(&param.name, arg.clone());
         }
         // Pascal allows returning via `Result` or the method name.
-        self.runtime.set_variable("result".to_string(), Value::Nil);
-        self.runtime
-            .set_variable(method.name.to_lowercase(), Value::Nil);
+        self.runtime.set_variable("result", Value::Nil);
+        self.runtime.set_variable(&method.name, Value::Nil);
 
         let body_result = self.execute_block_stmts(&body.statements);
 
@@ -797,10 +799,10 @@ impl Interpreter {
         self.runtime.enter_scope();
         // Restore captured environment first so parameters shadow them.
         for (k, v) in &captured {
-            self.runtime.set_variable(k.clone(), v.clone());
+            self.runtime.set_variable(k, v.clone());
         }
         for ((pname, _), arg) in params.iter().zip(args.iter()) {
-            self.runtime.set_variable(pname.clone(), arg.clone());
+            self.runtime.set_variable(pname, arg.clone());
         }
         if is_function {
             let default = match return_type_name.as_str() {
@@ -812,9 +814,8 @@ impl Interpreter {
                 _ => Value::Nil,
             };
             // Pascal allows returning via either `Result` or the function/closure name.
-            self.runtime
-                .set_variable("result".to_string(), default.clone());
-            self.runtime.set_variable(name.to_lowercase(), default);
+            self.runtime.set_variable("result", default.clone());
+            self.runtime.set_variable(name, default);
         }
 
         let body_statements = body.statements.clone();

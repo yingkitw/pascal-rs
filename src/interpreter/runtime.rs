@@ -37,13 +37,23 @@ impl RuntimeEnvironment {
 
     /// Get a variable value for testing purposes
     pub fn get_variable_value(&self, name: &str) -> Option<Value> {
-        let name_lower = name.to_lowercase();
+        let key = super::value::lower_key(name);
         for scope in self.scopes.iter().rev() {
-            if let Some(val) = scope.get(&name_lower) {
+            if let Some(val) = scope.get(key.as_ref()) {
                 return Some(val.clone());
             }
         }
         None
+    }
+
+    /// Non-cloning membership check (for "is this variable declared?" probes
+    /// that would otherwise pay a full `Value` clone per call).
+    pub fn has_variable(&self, name: &str) -> bool {
+        let key = super::value::lower_key(name);
+        self.scopes
+            .iter()
+            .rev()
+            .any(|scope| scope.contains_key(key.as_ref()))
     }
 
     /// Number of active scopes (for leak analysis)
@@ -76,15 +86,15 @@ impl RuntimeEnvironment {
 
     /// Declare a single variable with a given initial value
     pub fn declare_variable(&mut self, name: &str, value: Value) -> Result<()> {
-        let name_lower = name.to_lowercase();
+        let key = super::value::lower_key(name);
         let scope = self
             .scopes
             .last_mut()
             .ok_or_else(|| anyhow::anyhow!("No scope available for variable declaration"))?;
-        if scope.contains_key(&name_lower) {
+        if scope.contains_key(key.as_ref()) {
             return Err(anyhow::anyhow!("Variable '{}' already declared", name));
         }
-        scope.insert(name_lower, value);
+        scope.insert(key.into_owned(), value);
         Ok(())
     }
 
@@ -118,18 +128,25 @@ impl RuntimeEnvironment {
     }
 
     /// Set a variable value in the current scope
-    pub fn set_variable(&mut self, name: String, value: Value) {
-        let name_lower = name.to_lowercase();
+    pub fn set_variable(&mut self, name: &str, value: Value) {
+        let key = super::value::lower_key(name);
         if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name_lower, value);
+            // Replace in place when the binding exists — the steady-state
+            // assignment path (`x := ...` in a loop) then performs no heap
+            // allocation at all; only a first-ever insert materializes a key.
+            if let Some(slot) = scope.get_mut(key.as_ref()) {
+                *slot = value;
+            } else {
+                scope.insert(key.into_owned(), value);
+            }
         }
     }
 
     /// Set a nested element in an array or string variable by name and index path
     pub fn set_nested_element(&mut self, name: &str, indices: &[i64], value: Value) -> Result<()> {
-        let name_lower = name.to_lowercase();
+        let key = super::value::lower_key(name);
         for scope in self.scopes.iter_mut().rev() {
-            if let Some(existing) = scope.get_mut(&name_lower) {
+            if let Some(existing) = scope.get_mut(key.as_ref()) {
                 Self::set_element_at(existing, indices, value)?;
                 return Ok(());
             }

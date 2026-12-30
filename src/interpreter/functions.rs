@@ -3,6 +3,7 @@
 use crate::ast::{Block, FunctionDecl, ProcedureDecl};
 use anyhow::Result;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 /// User-defined function/procedure
 #[derive(Debug, Clone)]
@@ -63,9 +64,15 @@ impl UserFunction {
 }
 
 /// Function registry for user-defined functions and procedures
+///
+/// Functions are stored as `Rc<UserFunction>` so call sites can hold the
+/// function across `&mut self` borrows (scope/runtime mutation during body
+/// execution) without deep-cloning the body AST per call — the previous
+/// `body().statements.clone()` copied the whole AST on every invocation,
+/// which dominated recursive workloads (fib: ~2 clones per call chain step).
 #[derive(Default)]
 pub struct FunctionRegistry {
-    functions: HashMap<String, UserFunction>,
+    functions: HashMap<String, Rc<UserFunction>>,
 }
 
 impl FunctionRegistry {
@@ -80,13 +87,13 @@ impl FunctionRegistry {
             return Err(anyhow::anyhow!("Function '{}' already defined", name));
         }
 
-        self.functions.insert(name, function);
+        self.functions.insert(name, Rc::new(function));
         Ok(())
     }
 
-    /// Get a user-defined function
-    pub fn get_function(&self, name: &str) -> Option<&UserFunction> {
-        self.functions.get(name)
+    /// Get a user-defined function (cheap `Rc` handle — no body clone)
+    pub fn get_function(&self, name: &str) -> Option<Rc<UserFunction>> {
+        self.functions.get(name).cloned()
     }
 
     /// Check if a function exists
@@ -95,7 +102,7 @@ impl FunctionRegistry {
     }
 
     /// Remove a function
-    pub fn remove_function(&mut self, name: &str) -> Option<UserFunction> {
+    pub fn remove_function(&mut self, name: &str) -> Option<Rc<UserFunction>> {
         self.functions.remove(name)
     }
 

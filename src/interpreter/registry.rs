@@ -200,7 +200,7 @@ impl Interpreter {
                 }
             };
             Self::write_field_path(&mut base_val, rest, value);
-            self.runtime.set_variable(base.to_string(), base_val);
+            self.runtime.set_variable(base, base_val);
             return Ok(());
         }
         if name.eq_ignore_ascii_case("self") {
@@ -212,7 +212,7 @@ impl Interpreter {
         }
         // Inside a method body, an unqualified name that is not a local/param
         // but is a declared field writes through to the receiver object/record.
-        if self.runtime.get_variable_value(name).is_none()
+        if !self.runtime.has_variable(name)
             && let Some(Value::Object { fields, .. } | Value::Record { fields, .. }) =
                 self.method_self.last_mut()
             && fields.contains_key(&name.to_lowercase())
@@ -220,7 +220,7 @@ impl Interpreter {
             fields.insert(name.to_lowercase(), value);
             return Ok(());
         }
-        self.runtime.set_variable(name.to_string(), value);
+        self.runtime.set_variable(name, value);
         Ok(())
     }
     pub(super) fn write_field_path(root: &mut Value, path: &str, value: Value) {
@@ -416,7 +416,7 @@ impl Interpreter {
                 let type_name = type_decl.name.clone();
                 for (i, value_name) in values.iter().enumerate() {
                     self.runtime.set_variable(
-                        value_name.clone(),
+                        value_name,
                         Value::Enum {
                             type_name: type_name.clone(),
                             ordinal: i as i64,

@@ -139,8 +139,27 @@ impl Value {
     }
 }
 
+/// Case-insensitive identifier key for scope/field maps.
+///
+/// Pascal identifiers are case-insensitive; scope maps store lowercased
+/// keys. `lower_key` avoids a heap allocation whenever the name is already
+/// lowercase ASCII (the common case on hot paths) — map lookups take `&str`,
+/// so the borrowed form needs no allocation at all. Non-ASCII or mixed-case
+/// names fall back to the fully Unicode-aware `to_lowercase`.
+pub(crate) fn lower_key(name: &str) -> std::borrow::Cow<'_, str> {
+    if name
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    {
+        std::borrow::Cow::Borrowed(name)
+    } else {
+        std::borrow::Cow::Owned(name.to_lowercase())
+    }
+}
+
 /// Variable scope
 #[derive(Debug, Clone)]
+
 pub struct Scope {
     variables: HashMap<String, Value>,
 }
