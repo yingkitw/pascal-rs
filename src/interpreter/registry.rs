@@ -726,6 +726,9 @@ impl Interpreter {
         left: &Value,
         right: &Value,
     ) -> Option<String> {
+        if self.operator_registry.is_empty() {
+            return None;
+        }
         let op = OverloadableOperator::from_operator_str(operator)?;
         let lt = self.type_of_value(left)?;
         let rt = self.type_of_value(right)?;

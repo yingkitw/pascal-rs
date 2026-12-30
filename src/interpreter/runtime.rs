@@ -6,6 +6,10 @@ use anyhow::Result;
 /// Runtime environment that manages execution state
 pub struct RuntimeEnvironment {
     scopes: Vec<Scope>,
+    /// Retired scopes kept (cleared, capacity retained) for reuse — function
+    /// calls enter/exit scopes millions of times in recursive workloads, and
+    /// dropping the `HashMap` each time costs an alloc/free pair per call.
+    spare_scopes: Vec<Scope>,
     current_line: usize,
     current_column: usize,
     verbose: bool,
@@ -22,6 +26,7 @@ impl RuntimeEnvironment {
 
         Self {
             scopes: vec![global],
+            spare_scopes: Vec::new(),
             current_line: 1,
             current_column: 1,
             verbose,
@@ -61,6 +66,23 @@ impl RuntimeEnvironment {
         self.scopes.len()
     }
 
+    /// True when the nearest binding of `name` is a closure — or false
+    /// immediately when no live scope holds any closure (the common case,
+    /// so `call_function`'s per-call probe costs a scan of scope counts
+    /// instead of a hash-lookup walk).
+    pub fn binding_is_closure(&self, name: &str) -> bool {
+        if !self.scopes.iter().any(|s| s.has_closures()) {
+            return false;
+        }
+        let key = super::value::lower_key(name);
+        for scope in self.scopes.iter().rev() {
+            if let Some(val) = scope.get(key.as_ref()) {
+                return matches!(val, Value::Closure { .. });
+            }
+        }
+        false
+    }
+
     /// All variables across all scopes (name, value)
     pub fn all_scope_variables(&self) -> Vec<(String, Value)> {
         let mut out = Vec::new();
@@ -74,13 +96,16 @@ impl RuntimeEnvironment {
 
     /// Enter a new scope (e.g., for block statements)
     pub fn enter_scope(&mut self) {
-        self.scopes.push(Scope::new());
+        self.scopes
+            .push(self.spare_scopes.pop().unwrap_or_else(Scope::new));
     }
 
     /// Exit the current scope
     pub fn exit_scope(&mut self) {
         if self.scopes.len() > 1 {
-            self.scopes.pop();
+            let mut scope = self.scopes.pop().expect("scope stack underflow");
+            scope.clear();
+            self.spare_scopes.push(scope);
         }
     }
 
@@ -134,11 +159,7 @@ impl RuntimeEnvironment {
             // Replace in place when the binding exists — the steady-state
             // assignment path (`x := ...` in a loop) then performs no heap
             // allocation at all; only a first-ever insert materializes a key.
-            if let Some(slot) = scope.get_mut(key.as_ref()) {
-                *slot = value;
-            } else {
-                scope.insert(key.into_owned(), value);
-            }
+            scope.set(key, value);
         }
     }
 

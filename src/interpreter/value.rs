@@ -157,35 +157,137 @@ pub(crate) fn lower_key(name: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// FxHash-style hasher for interpreter maps.
+///
+/// Scope/function lookups hash short identifier strings millions of times
+/// per run; SipHash's collision resistance is wasted on non-adversarial
+/// keys. This is the same trade-off `rustc-hash` makes, implemented locally
+/// to keep the dependency footprint at zero.
+#[derive(Default)]
+pub(crate) struct FastHasher {
+    hash: u64,
+}
+
+const FAST_HASH_SEED: u64 = 0x51_7c_c1_b7_27_22_0a_95;
+
+impl FastHasher {
+    #[inline]
+    fn add(&mut self, word: u64) {
+        self.hash = (self.hash.rotate_left(5) ^ word).wrapping_mul(FAST_HASH_SEED);
+    }
+}
+
+impl std::hash::Hasher for FastHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.hash
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let (chunks, rem) = bytes.as_chunks::<8>();
+        for chunk in chunks {
+            self.add(u64::from_le_bytes(*chunk));
+        }
+        if !rem.is_empty() {
+            let mut buf = [0u8; 8];
+            buf[..rem.len()].copy_from_slice(rem);
+            self.add(u64::from_le_bytes(buf));
+        }
+    }
+
+    #[inline]
+    fn write_u8(&mut self, n: u8) {
+        self.add(n as u64);
+    }
+
+    #[inline]
+    fn write_u32(&mut self, n: u32) {
+        self.add(n as u64);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, n: u64) {
+        self.add(n);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, n: usize) {
+        self.add(n as u64);
+    }
+}
+
+/// `BuildHasher` pairing for [`FastHasher`].
+pub(crate) type FastBuildHasher = std::hash::BuildHasherDefault<FastHasher>;
+
 /// Variable scope
 #[derive(Debug, Clone)]
 
 pub struct Scope {
-    variables: HashMap<String, Value>,
+    variables: HashMap<String, Value, FastBuildHasher>,
+    /// Number of `Value::Closure` bindings in this scope. Lets the runtime
+    /// skip the per-call closure probe in `call_function` when no closures
+    /// exist anywhere (the common case).
+    closure_count: usize,
 }
 
 impl Scope {
     pub(crate) fn new() -> Self {
         Self {
-            variables: HashMap::new(),
+            variables: HashMap::default(),
+            closure_count: 0,
         }
     }
 
-    /// Get a variable value by name (for testing purposes)
+    /// Drop all bindings while keeping the table's allocated capacity, so a
+    /// pooled/reused scope does not pay for rehashing on the next call.
+    pub(crate) fn clear(&mut self) {
+        self.variables.clear();
+        self.closure_count = 0;
+    }
+
+    /// Get a variable value by *already-lowercased* key (hot path — callers
+    /// normalize once via [`lower_key`] before walking the scope chain).
     pub fn get(&self, name: &str) -> Option<&Value> {
-        self.variables.get(&name.to_lowercase())
+        self.variables.get(name)
     }
 
+    /// Insert a binding. Maintains `closure_count` for the closure
+    /// fast-path probe.
     pub(crate) fn insert(&mut self, name: String, value: Value) {
-        self.variables.insert(name, value);
+        let new_closure = matches!(value, Value::Closure { .. });
+        if let Some(old) = self.variables.insert(name, value) {
+            self.closure_count -= matches!(old, Value::Closure { .. }) as usize;
+        }
+        self.closure_count += new_closure as usize;
     }
 
+    /// Single-probe set: replaces in place when the binding exists (no key
+    /// allocation), inserts otherwise. `key` must already be lowercased.
+    pub(crate) fn set(&mut self, key: std::borrow::Cow<'_, str>, value: Value) {
+        if let Some(slot) = self.variables.get_mut(key.as_ref()) {
+            let old_closure = matches!(slot, Value::Closure { .. });
+            let new_closure = matches!(value, Value::Closure { .. });
+            *slot = value;
+            self.closure_count = self.closure_count + new_closure as usize - old_closure as usize;
+        } else {
+            self.insert(key.into_owned(), value);
+        }
+    }
+
+    /// True when this scope holds at least one closure binding.
+    pub(crate) fn has_closures(&self) -> bool {
+        self.closure_count > 0
+    }
+
+    /// Get a variable mutably by *already-lowercased* key.
     pub(crate) fn get_mut(&mut self, name: &str) -> Option<&mut Value> {
-        self.variables.get_mut(&name.to_lowercase())
+        self.variables.get_mut(name)
     }
 
+    /// Membership check by *already-lowercased* key.
     pub(crate) fn contains_key(&self, name: &str) -> bool {
-        self.variables.contains_key(&name.to_lowercase())
+        self.variables.contains_key(name)
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &Value)> {

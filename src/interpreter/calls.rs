@@ -17,7 +17,8 @@ impl Interpreter {
         }
 
         // If a variable of this name holds a closure, invoke it directly.
-        if let Some(Value::Closure { .. }) = self.runtime.get_variable_value(name) {
+        // `binding_is_closure` early-outs when no live scope holds closures.
+        if self.runtime.binding_is_closure(name) {
             return self.call_closure(name, args);
         }
 
@@ -50,7 +51,7 @@ impl Interpreter {
             }
 
             let is_function = user_func.is_function();
-            let func_name_lower = name.to_lowercase();
+            let func_name_lower = super::value::lower_key(name);
 
             // For functions, declare a result variable with the function's name
             if is_function {
@@ -62,7 +63,7 @@ impl Interpreter {
                     "string" => Value::String("".to_string()),
                     _ => Value::Nil,
                 };
-                self.runtime.set_variable(&func_name_lower, default);
+                self.runtime.set_variable(func_name_lower.as_ref(), default);
             }
 
             // Execute function body — `user_func` is an owned `Rc`, so the
@@ -72,7 +73,7 @@ impl Interpreter {
             // Read return value before exiting scope
             let return_value = if is_function {
                 self.runtime
-                    .get_variable_value(&func_name_lower)
+                    .get_variable_value(func_name_lower.as_ref())
                     .unwrap_or(Value::Nil)
             } else {
                 Value::Nil

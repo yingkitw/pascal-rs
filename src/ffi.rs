@@ -31,7 +31,15 @@ impl FfiRegistry {
     }
 
     pub fn has(&self, name: &str) -> bool {
-        self.functions.contains_key(&name.to_lowercase())
+        // Allocation-free fast path: already-lowercase names probe directly.
+        if name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        {
+            self.functions.contains_key(name)
+        } else {
+            self.functions.contains_key(&name.to_lowercase())
+        }
     }
 
     pub fn call(&self, name: &str, args: &[Value]) -> Result<Value> {

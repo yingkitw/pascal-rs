@@ -137,6 +137,11 @@ profile = ["pprof"]
 resolver = "3"
 
 [profile.release]
-lto = "thin"
+# Fat LTO: measured 2026-12-30 on bench_workload.pas — runtime statistically
+# tied with thin (min-of-7 user-CPU 1.60s vs 1.63s) but a smaller binary
+# (2.49MB vs 2.67MB stripped). opt-level=3 kept: opt-level="s" measured
+# ~4% slower (1.66s) for negligible size gain.
+lto = true
 codegen-units = 1
+opt-level = 3
 strip = "symbols"

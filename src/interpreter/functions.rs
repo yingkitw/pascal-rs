@@ -1,6 +1,7 @@
 //! Function handling for Pascal interpreter
 
 use crate::ast::{Block, FunctionDecl, ProcedureDecl};
+use crate::interpreter::value::FastBuildHasher;
 use anyhow::Result;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -72,7 +73,7 @@ impl UserFunction {
 /// which dominated recursive workloads (fib: ~2 clones per call chain step).
 #[derive(Default)]
 pub struct FunctionRegistry {
-    functions: HashMap<String, Rc<UserFunction>>,
+    functions: HashMap<String, Rc<UserFunction>, FastBuildHasher>,
 }
 
 impl FunctionRegistry {

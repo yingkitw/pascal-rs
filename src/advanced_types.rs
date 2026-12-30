@@ -408,6 +408,12 @@ impl OperatorRegistry {
         }
     }
 
+    /// True when no overloads are registered — lets hot call sites skip
+    /// operand-type computation entirely on programs without `class operator`.
+    pub fn is_empty(&self) -> bool {
+        self.overloads.is_empty()
+    }
+
     /// Register an operator overload
     pub fn register(&mut self, overload: OperatorOverload) {
         self.overloads.push(overload);
