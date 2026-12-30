@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust Edition](https://img.shields.io/badge/Rust-2024-orange.svg)](https://doc.rust-lang.org/edition-guide/rust-2024/index.html)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)](#)
-[![Tests](https://img.shields.io/badge/tests-437_passing-brightgreen.svg)](#-testing)
+[![Tests](https://img.shields.io/badge/tests-442_passing-brightgreen.svg)](#-testing)
 [![GitHub stars](https://img.shields.io/github/stars/yingkitw/pascal-rs.svg?style=social)](https://github.com/yingkitw/pascal-rs/stargazers)
 
 > **TL;DR** — `pascal-rs` is a complete Pascal toolchain in a single Rust binary: a tree-walking interpreter, an x86-64 code generator, and a `cargo`/`npm`-style package manager. Run a `.pas` file with one command, or build a multi-unit project with `pascal.toml`.
@@ -29,7 +29,7 @@ In one binary you get:
 | Metric | Value |
 |---|---|
 | Source size | ~25,000 lines of Rust across 70 files |
-| Tests | **437 passing** (216 unit + 218 integration + 3 doctests) |
+| Tests | **442 passing** (216 unit + 223 integration + 3 doctests) |
 | Standard library | 6 units (System, SysUtils, Math, Strings, Classes, Core) |
 | Example programs | 16 numbered (all validated end-to-end) |
 | License | Apache-2.0 |
@@ -146,7 +146,7 @@ Constant folding, dead-code elimination, common subexpression elimination, funct
 - **Single binary** — interpreter, compiler, and package manager in one ~3 MB executable
 - **Built-in package manager** — no need for an external build tool
 - **Trait-extensible** — every compiler stage is behind a trait, so you can swap lexers/parsers/code generators for your own implementation
-- **Rich test suite** — 437 tests covering lexer, parser, AST, interpreter, optimizer, and code generator
+- **Rich test suite** — 442 tests covering lexer, parser, AST, interpreter, optimizer, and code generator
 
 ---
 
@@ -579,7 +579,7 @@ pascal-rs/
 ## Testing
 
 ```bash
-cargo test                                    # All 437 tests
+cargo test                                    # All 442 tests
 cargo test --lib                              # 201 unit tests
 cargo test --test run_example_tests           # 21 example pipeline tests
 cargo test --test run_integration_tests       # 10 integration tests
@@ -597,10 +597,10 @@ cargo test --doc                              # 3 doctests
 
 ```
 Library unit tests            216
-Integration tests             218
+Integration tests             223
 Doc tests                       3
 ─────────────────────────────────
-Total                         437 (all passing)
+Total                         442 (all passing)
 ```
 
 ### Proptest Fuzzing
@@ -627,7 +627,7 @@ Cold release build of a 50-line Fibonacci program on Apple M1:
 | Codegen | ~0.4 ms |
 | **Total interpreter** | **~1.5 ms** |
 
-Wall time of `cargo test` (full suite, 437 tests): a few seconds on M1.
+Wall time of `cargo test` (full suite, 442 tests): a few seconds on M1.
 
 ---
 
@@ -758,5 +758,5 @@ If you use pascal-rs in research or academic work, please cite:
 ---
 
 <p align="center">
-  <strong>Made with Rust</strong> — 437 tests passing · Standard Pascal + Object Pascal subset · Compiler + Interpreter + Package Manager
+  <strong>Made with Rust</strong> — 442 tests passing · Standard Pascal + Object Pascal subset · Compiler + Interpreter + Package Manager
 </p>

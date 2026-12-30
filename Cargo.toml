@@ -12,7 +12,7 @@ description = """
 A modern Pascal compiler, interpreter, and package manager written in Rust.
 Supports standard Pascal and a subset of Object Pascal (classes, exceptions,
 inheritance, virtual dispatch) with a cargo/npm-style build system
-(`pascal.toml`), x86-64 code generation, and 437 automated tests covering
+(`pascal.toml`), x86-64 code generation, and 442 automated tests covering
 the lexer, parser, AST, interpreter, optimizer, and code generator.
 """
 

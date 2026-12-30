@@ -209,7 +209,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 ## Module System
 
 - Units with `interface` and `implementation` sections
-- PPU (Precompiled Unit) files for caching (`postcard` serialization, `.ppu` extension): **`pascal compile unit.pas` writes `<unit>.ppu`** into the output directory (`--no-ppu` suppresses); `pascal info file.ppu` inspects them. Legacy bincode-1 `.ppu` files fail to load with an error and must be recompiled. Note: `.ppu` files are produced but not yet *consumed* by program compilation — programs currently resolve `uses` units from source; PPU-first loading is tracked in TODO.md
+- PPU (Precompiled Unit) files for caching (`postcard` serialization, `.ppu` extension): **`pascal compile unit.pas` writes `<unit>.ppu`** into the output directory (`--no-ppu` suppresses); `pascal info file.ppu` inspects them. Legacy bincode-1 `.ppu` files fail to load with an error and must be recompiled. **`uses` resolution consumes units at runtime**: a user unit resolves through `ModuleLoader` — a cached `.ppu` at least as new as its source is loaded directly (cache-only runs work when the source is absent), a stale `.ppu` falls back to parsing the source. Freshness is mtime-based; the build system's content-hash invalidation (`.pascal` incremental cache) remains separate. Unit initialization sections run at load; mutual/recursive `uses` is cycle-guarded (each unit loads once per run)
 - Module dependency resolution via `loader.rs` (thread-safe) + `deps.rs`
 - Parallel compilation support via `rayon` (`parallel.rs`)
 - SHA-256-based cache invalidation (`incremental.rs`)
@@ -232,7 +232,8 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `run_type_checker_tests` | 10 | ✅ All passing |
 | `run_complex_validation_tests` | 9 | ✅ All passing |
 | `docs_sync` | 11 | ✅ All passing |
-| `advanced_features_tests` | 25 | ✅ All passing |
+| `advanced_features_tests` | 36 | ✅ All passing |
+| `uses_resolution` | 4 | ✅ All passing |
 | `test_harness` | 5 | ✅ All passing |
 | `run_generics_tests` | 8 | ✅ All passing |
 | `contract_tests` | 3 | ✅ All passing |
@@ -243,6 +244,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **437** | **✅ All passing** |
+| **Total** | **442** | **✅ All passing** |
 
 Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.

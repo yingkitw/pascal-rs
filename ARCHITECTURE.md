@@ -221,7 +221,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 - **DRY**: Single unified `ast.rs`; `interpreter/` modularized into value / runtime / scoping / functions / builtins + registry / exec / eval / calls / ops impl splits; parser declarations split into decl / decl_units / decl_classes / decl_procs / decl_types
 - **KISS**: Single crate, simple module boundaries, trait-based extensibility
-- **Testability**: 216 inline unit tests + 218 integration tests + 3 doctests = 437 tests; trait-based interfaces for swappable backends
+- **Testability**: 216 inline unit tests + 223 integration tests + 3 doctests = 442 tests; trait-based interfaces for swappable backends
 - **Performance**: `logos` for lexing, `rayon` for parallel compilation, SHA-256 incremental cache
 - **Mature module policy**: lexer, parser, ast, interpreter/value, optimizer, unit_codegen, build_system are frozen — extend via new modules, don't reshape
 

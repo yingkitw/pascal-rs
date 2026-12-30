@@ -255,20 +255,128 @@ impl Interpreter {
     /// Load uses clause units (simplified implementation)
     pub fn load_uses_clause(&mut self, uses: &[String]) -> Result<()> {
         for unit_name in uses {
-            if self.runtime.is_verbose() {
-                eprintln!("[interpreter] Loading unit: {}", unit_name);
-            }
-            // In a real implementation, this would load and parse the unit
-            match unit_name.as_str() {
-                "SysUtils" | "Classes" => {
-                    // Skip these common units that don't exist in our test environment
+            match unit_name.to_lowercase().as_str() {
+                // Built-in stub units — resolved by BuiltinRegistry, no file needed.
+                "sysutils" | "classes" => {
+                    if self.runtime.is_verbose() {
+                        eprintln!("[interpreter] Loading unit: {}", unit_name);
+                    }
                 }
-                _ => {
-                    return Err(anyhow::anyhow!("Unit '{}' not found", unit_name));
-                }
+                _ => self.load_user_unit(unit_name)?,
             }
         }
         Ok(())
+    }
+
+    /// Load a user unit by name: a cached `.ppu` at least as new as its source
+    /// is consumed (`ModuleLoader::load_from_ppu`), otherwise the unit source
+    /// is located and parsed. The unit's implementation declarations carry the
+    /// bodies for every interface-declared routine (Pascal requires one
+    /// implementation per interface declaration), so they are registered
+    /// through the same block-registration path a program uses. Recursive
+    /// `uses` clauses are loaded with `loaded_units` as the cycle guard /
+    /// duplicate-load protection (each unit loads at most once per run).
+    fn load_user_unit(&mut self, unit_name: &str) -> Result<()> {
+        let key = unit_name.to_lowercase();
+        if self.loaded_units.contains(&key) {
+            return Ok(());
+        }
+        self.loaded_units.insert(key);
+        if self.runtime.is_verbose() {
+            eprintln!("[interpreter] Loading unit: {}", unit_name);
+        }
+
+        let unit = match self.loader.find_ppu_file(unit_name) {
+            Ok(ppu_path) if self.ppu_is_fresh(&ppu_path, unit_name) => self
+                .loader
+                .load_from_ppu(unit_name)
+                .map_err(|e| anyhow::anyhow!("Loading cached unit '{}': {:?}", unit_name, e))?,
+            _ => self.load_unit_from_source(unit_name)?,
+        };
+
+        let mut all_uses = unit.uses.clone();
+        all_uses.extend(unit.interface.uses.iter().cloned());
+        all_uses.extend(unit.implementation.uses.iter().cloned());
+        self.load_uses_clause(&all_uses)?;
+
+        let block = Block {
+            consts: unit
+                .interface
+                .constants
+                .iter()
+                .chain(unit.implementation.constants.iter())
+                .cloned()
+                .collect(),
+            types: unit
+                .interface
+                .types
+                .iter()
+                .chain(unit.implementation.types.iter())
+                .cloned()
+                .collect(),
+            vars: unit
+                .interface
+                .variables
+                .iter()
+                .chain(unit.implementation.variables.iter())
+                .cloned()
+                .collect(),
+            procedures: unit.implementation.procedures.clone(),
+            functions: unit.implementation.functions.clone(),
+            classes: unit
+                .interface
+                .classes
+                .iter()
+                .chain(unit.implementation.classes.iter())
+                .cloned()
+                .collect(),
+            interfaces: unit.interface.interfaces.clone(),
+            statements: unit
+                .implementation
+                .initialization
+                .clone()
+                .unwrap_or_default(),
+        };
+        self.register_block_types(&block)?;
+        self.register_block_classes(&block)?;
+        self.declare_block_vars(&block)?;
+        self.register_block_functions(&block)?;
+        // Unit initialization section (runs once, at load).
+        for stmt in &block.statements {
+            self.execute_stmt(stmt)?;
+        }
+        Ok(())
+    }
+
+    /// True when the cached `.ppu` may be consumed: it parses a mtime at
+    /// least as new as the unit source's. A missing/ unreadable source means
+    /// cache-only — consume the PPU.
+    fn ppu_is_fresh(&self, ppu_path: &std::path::Path, unit_name: &str) -> bool {
+        let ppu_mtime = match ppu_path.metadata().and_then(|m| m.modified()) {
+            Ok(t) => t,
+            Err(_) => return false,
+        };
+        let src_mtime = self
+            .loader
+            .find_unit_file(unit_name)
+            .ok()
+            .and_then(|p| p.metadata().ok())
+            .and_then(|m| m.modified().ok());
+        match src_mtime {
+            Some(t) => ppu_mtime >= t,
+            None => true,
+        }
+    }
+
+    fn load_unit_from_source(&mut self, unit_name: &str) -> Result<crate::ast::Unit> {
+        let (_path, source) = self
+            .loader
+            .load_unit_source(unit_name)
+            .map_err(|e| anyhow::anyhow!("Unit '{}' not found: {:?}", unit_name, e))?;
+        let mut parser = crate::parser::Parser::new(&source);
+        parser
+            .parse_unit()
+            .map_err(|e| anyhow::anyhow!("Error parsing unit '{}': {}", unit_name, e))
     }
 
     /// Declare variables in a block

@@ -33,6 +33,7 @@ use crate::ast::{
 };
 use anyhow::Result;
 use std::collections::HashMap;
+use std::collections::HashSet;
 
 /// Callback invoked before a user procedure/function when debugging (name -> should break)
 pub type DebugBreakpointCheck = Box<dyn FnMut(&str) -> bool>;
@@ -71,6 +72,11 @@ pub struct Interpreter {
     /// Stack of `(declaring_class, method_name)` for active method invocations,
     /// used to resolve `inherited` calls against the parent of the declaring class.
     method_context: Vec<(String, String)>,
+    /// Unit loader backing `uses` resolution (search paths + PPU/source cache).
+    loader: crate::loader::ModuleLoader,
+    /// Lowercased names of units already loaded this run — cycle guard for
+    /// recursive `uses` and duplicate-load protection.
+    loaded_units: HashSet<String>,
     pub debug_breakpoint_check: Option<DebugBreakpointCheck>,
     pub debug_breakpoint_handler: Option<DebugBreakpointHandler>,
 }
@@ -97,7 +103,15 @@ impl Interpreter {
             method_context: Vec::new(),
             debug_breakpoint_check: None,
             debug_breakpoint_handler: None,
+            loader: crate::loader::ModuleLoader::new(),
+            loaded_units: HashSet::new(),
         }
+    }
+
+    /// Add a directory to the unit search path used by `uses` resolution
+    /// (call with the program file's directory before `run_program`).
+    pub fn add_unit_search_path<P: AsRef<std::path::Path>>(&mut self, path: P) {
+        self.loader.add_search_path(path);
     }
 
     /// Allocate a new heap slot initialized to `value`, returning its pointer id.

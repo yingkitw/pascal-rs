@@ -202,6 +202,49 @@ end.
 }
 
 #[test]
+fn test_method_param_shadowing_field() {
+    // Mutation-testing gap killer (has_variable -> false / delete-! probe in
+    // assign_variable): a parameter shadowing a field name must write the
+    // LOCAL binding, not the field. The field is observable after the call;
+    // the parameter is not — so the field staying untouched proves the
+    // write-through-to-field branch did not fire for a declared binding.
+    let src = r#"
+program ShadowField;
+type
+  TShadow = class
+    Temp: integer;
+    constructor Init;
+    begin
+      Temp := 111;
+    end;
+    procedure Run(Temp: integer);
+    begin
+      Temp := Temp + 1;
+    end;
+  end;
+
+var
+  r: TShadow;
+begin
+  r := TShadow.Init;
+  r.Run(5);
+end.
+"#;
+    let interp = run_source(src);
+    match interp.get_variable_value("r") {
+        Some(Value::Object { class_name, fields }) => {
+            assert_eq!(class_name, "TShadow");
+            assert_eq!(
+                fields.get("temp"),
+                Some(&Value::Integer(111)),
+                "field Temp must be untouched by the shadowing parameter"
+            );
+        }
+        other => panic!("expected TShadow object, got {:?}", other),
+    }
+}
+
+#[test]
 fn test_class_instances_are_independent() {
     let src = r#"
 program TwoInstances;

@@ -4,7 +4,7 @@ use colored::Colorize;
 use pascal::ParallelConfig;
 use pascal::build_system::{BuildSystem, Manifest};
 use pascal::ppu::PpuFile;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
 #[command(name = "pascal")]
@@ -833,7 +833,7 @@ fn run_file(
         return Ok(());
     }
 
-    run_program_impl(&program, verbose, profile_output)
+    run_program_impl(&program, verbose, profile_output, input.parent())
 }
 
 fn run_file_watch(input: PathBuf, verbose: bool) -> Result<()> {
@@ -946,9 +946,15 @@ fn run_program_impl(
     program: &pascal::ast::Program,
     verbose: bool,
     profile_output: Option<PathBuf>,
+    source_dir: Option<&Path>,
 ) -> Result<()> {
     let run = || {
         let mut interpreter = pascal::interpreter::Interpreter::new(verbose);
+        // `uses` resolution searches the program's own directory first
+        // (plus the loader defaults: cwd and ./stdlib).
+        if let Some(dir) = source_dir {
+            interpreter.add_unit_search_path(dir);
+        }
         match interpreter.run_program(program) {
             Ok(()) => {
                 if verbose {
