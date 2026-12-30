@@ -21,8 +21,8 @@
 use std::fs;
 use std::path::Path;
 
-const EXPECTED_TESTS: usize = 435;
-const EXPECTED_UNIT_TESTS: usize = 214;
+const EXPECTED_TESTS: usize = 437;
+const EXPECTED_UNIT_TESTS: usize = 216;
 const EXPECTED_INTEGRATION_TESTS: usize = 218;
 const EXPECTED_DOCTESTS: usize = 3;
 // Documented in the file header; the assertion reads "6 units" by string match,

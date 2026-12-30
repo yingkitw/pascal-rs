@@ -145,6 +145,36 @@ mod tests {
     }
 
     #[test]
+    fn test_ppu_checksum_distinguishes_modules() {
+        // Kills constant-checksum mutants (`calculate_checksum -> 0/1`): the
+        // round-trip test compares loaded vs saved checksums — both computed
+        // by the same (possibly mutated) function, so constants survive it.
+        // Distinct modules must hash differently.
+        let mut other = fixture_module();
+        other.name = "OtherUnit".to_string();
+        other.unit.name = "OtherUnit".to_string();
+
+        let ppu_a = PpuFile::new(fixture_module());
+        let ppu_b = PpuFile::new(other);
+        assert_ne!(
+            ppu_a.checksum, ppu_b.checksum,
+            "distinct modules must produce distinct checksums"
+        );
+    }
+
+    #[test]
+    fn test_ppu_verify_checksum_rejects_tampered() {
+        // Kills `verify_checksum -> true`: the only existing assertion is the
+        // positive path (valid checksum passes); a tampered checksum must fail.
+        let mut tampered = PpuFile::new(fixture_module());
+        tampered.checksum = tampered.checksum.wrapping_add(1);
+        assert!(
+            !tampered.verify_checksum(),
+            "tampered checksum must fail verification"
+        );
+    }
+
+    #[test]
     fn test_ppu_load_rejects_truncated_data() {
         let dir = std::env::temp_dir().join("pascal_ppu_roundtrip_test");
         fs::create_dir_all(&dir).expect("temp dir");
