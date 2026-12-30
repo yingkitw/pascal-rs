@@ -222,8 +222,8 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 | Category | Count | Status |
 |----------|-------|--------|
-| Library unit tests (`src/`, `#[cfg(test)]`) | 210 | ✅ All passing |
-| `run_example_tests` | 21 | ✅ All passing |
+| Library unit tests (`src/`, `#[cfg(test)]`) | 214 | ✅ All passing |
+| `run_example_tests` | 23 | ✅ All passing |
 | `run_interpreter_tests` | 38 | ✅ All passing |
 | `run_simple_compiler_tests` (parser) | 22 | ✅ All passing |
 | `run_compiler_tests` (codegen) | 13 | ✅ All passing |
@@ -243,6 +243,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **427** | **✅ All passing** |
+| **Total** | **433** | **✅ All passing** |
 
 Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.

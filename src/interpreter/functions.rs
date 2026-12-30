@@ -146,14 +146,48 @@ impl FunctionConverter {
         functions: &[FunctionDecl],
         procedures: &[ProcedureDecl],
     ) -> Result<()> {
+        // Standard Pascal two-pass declarations: `function Foo; forward;` has
+        // no body and is followed later by the real implementation under the
+        // same name. Skip the forward stubs so the implementation registers
+        // instead of colliding as a duplicate; a forward with no matching body
+        // is rejected afterwards (FPC: "Forward declaration not solved").
+        let forward_names: Vec<&str> = functions
+            .iter()
+            .filter(|f| f.is_forward)
+            .map(|f| f.name.as_str())
+            .chain(
+                procedures
+                    .iter()
+                    .filter(|p| p.is_forward)
+                    .map(|p| p.name.as_str()),
+            )
+            .collect();
+
         for func in functions {
+            if func.is_forward {
+                continue;
+            }
             let user_func = Self::from_function_decl(func);
             registry.register_function(func.name.clone(), user_func)?;
         }
 
         for proc in procedures {
+            if proc.is_forward {
+                continue;
+            }
             let user_func = Self::from_procedure_decl(proc);
             registry.register_function(proc.name.clone(), user_func)?;
+        }
+
+        let missing: Vec<&str> = forward_names
+            .into_iter()
+            .filter(|name| !registry.has_function(name))
+            .collect();
+        if !missing.is_empty() {
+            return Err(anyhow::anyhow!(
+                "Forward declaration not solved: {}",
+                missing.join(", ")
+            ));
         }
 
         Ok(())
@@ -164,6 +198,43 @@ impl FunctionConverter {
 mod tests {
     use super::*;
     use crate::ast::{FieldVisibility, FunctionDecl, Parameter, SimpleType, Type};
+
+    /// Minimal function decl for registry tests (`forward` flag selectable).
+    fn func_decl(name: &str, is_forward: bool) -> FunctionDecl {
+        FunctionDecl {
+            name: name.to_string(),
+            parameters: vec![],
+            return_type: Type::Simple(SimpleType::Integer),
+            block: Block::empty(),
+            visibility: FieldVisibility::Public,
+            is_external: false,
+            external_name: None,
+            is_inline: false,
+            is_forward,
+            is_class_method: false,
+            is_virtual: false,
+            is_override: false,
+            is_overload: false,
+        }
+    }
+
+    /// Minimal procedure decl for registry tests (`forward` flag selectable).
+    fn proc_decl(name: &str, is_forward: bool) -> ProcedureDecl {
+        ProcedureDecl {
+            name: name.to_string(),
+            parameters: vec![],
+            block: Block::empty(),
+            visibility: FieldVisibility::Public,
+            is_external: false,
+            external_name: None,
+            is_inline: false,
+            is_forward,
+            is_class_method: false,
+            is_virtual: false,
+            is_override: false,
+            is_overload: false,
+        }
+    }
 
     #[test]
     fn test_user_function_creation() {
@@ -257,5 +328,95 @@ mod tests {
 
         let user_func = FunctionConverter::from_function_decl(&ast_func);
         assert_eq!(user_func.return_type_name(), "integer");
+    }
+
+    // ===== forward declarations (standard Pascal two-pass routine decls) =====
+
+    #[test]
+    fn test_forward_declaration_defers_to_implementation() {
+        // `function Foo; forward;` + the real body later with the same name:
+        // the forward stub must not register (and must not collide as a
+        // duplicate with the implementation).
+        let mut registry = FunctionRegistry::new();
+        let functions = vec![func_decl("Foo", true), func_decl("Foo", false)];
+        let procedures = vec![proc_decl("Bar", true), proc_decl("Bar", false)];
+        FunctionConverter::register_from_block(&mut registry, &functions, &procedures)
+            .expect("forward + implementation should register cleanly");
+        assert!(registry.has_function("Foo"));
+        assert!(registry.has_function("Bar"));
+    }
+
+    #[test]
+    fn test_unresolved_forward_declaration_errors() {
+        // FPC/Delphi reject a forward decl with no matching body
+        // ("Forward declaration not solved") — match that, erroring eagerly
+        // instead of leaving a bodyless stub that silently no-ops at call time.
+        let mut registry = FunctionRegistry::new();
+        let err =
+            FunctionConverter::register_from_block(&mut registry, &[func_decl("Ghost", true)], &[])
+                .expect_err("unresolved forward must error");
+        assert!(
+            err.to_string().contains("Forward declaration not solved"),
+            "unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn test_duplicate_implementation_still_errors() {
+        // Two real (non-forward) decls with the same name remain a hard error —
+        // the forward skip must not weaken duplicate detection.
+        let mut registry = FunctionRegistry::new();
+        let err = FunctionConverter::register_from_block(
+            &mut registry,
+            &[func_decl("Foo", false), func_decl("Foo", false)],
+            &[],
+        )
+        .expect_err("duplicate implementations must still error");
+        assert!(
+            err.to_string().contains("already defined"),
+            "unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn test_forward_mutual_recursion_computes_results() {
+        // End-to-end: mutual recursion through a forward declaration — the
+        // classic reason `forward` exists. Value-level assertion pins that the
+        // implementation (not the empty forward stub) got registered.
+        let src = r#"
+            program ForwardDemo;
+            var even10, odd7: boolean;
+            function IsEven(n: integer): boolean; forward;
+            function IsOdd(n: integer): boolean;
+            begin
+              if n = 0 then
+                IsOdd := false
+              else
+                IsOdd := IsEven(n - 1);
+            end;
+            function IsEven(n: integer): boolean;
+            begin
+              if n = 0 then
+                IsEven := true
+              else
+                IsEven := IsOdd(n - 1);
+            end;
+            begin
+              even10 := IsEven(10);
+              odd7 := IsOdd(7);
+            end.
+        "#;
+        let mut parser = crate::parser::Parser::new(src);
+        let program = parser.parse_program().unwrap();
+        let mut interp = crate::interpreter::Interpreter::new(false);
+        interp.run_program(&program).unwrap();
+        assert_eq!(
+            interp.get_variable_value("even10"),
+            Some(crate::interpreter::value::Value::Boolean(true))
+        );
+        assert_eq!(
+            interp.get_variable_value("odd7"),
+            Some(crate::interpreter::value::Value::Boolean(true))
+        );
     }
 }

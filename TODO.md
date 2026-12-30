@@ -4,14 +4,14 @@
 
 ## Current Status
 
-**427 tests passing** (210 unit + 214 integration + 3 doctests). Build clean.
+**433 tests passing** (214 unit + 216 integration + 3 doctests). Build clean.
 
 ### Codebase scorecard (2026-09-16)
 
 | Dimension | Score | Evidence |
 |---|---|---|
 | Correctness & coverage | **5/5** | `cargo test` green 399/399 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
-| Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution, record methods + operator overloading (2026-12-30), named record type vars all match Pascal semantics; no FPC conformance test suite yet |
+| Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 16 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution, record methods + operator overloading (2026-12-30), named record type vars all match Pascal semantics; no FPC conformance test suite yet |
 | Maintainability | **4/5** | `cargo clippy --all-targets` **0 warnings** on Rust 1.100 (verified 2026-12-14); `cargo fmt --check` clean repo-wide + enforced in CI (dedicated fmt commit 2026-12-14); doc-test sync enforced by `tests/docs_sync.rs`; no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing |
 | Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-30 re-audit); `tests/docs_sync.rs` enforces counts + CLI surface. Known blind spot: docs_sync checks counts, not feature *claims* — the PPU-cache claim drift (documented flags that did nothing) was found by hand on 2026-12-30 and fixed |
 | Wiring & ergonomics | **4/5** | All 19 CLI subcommands wired (`src/main.rs` `Commands` enum); LSP/MCP/profiler/leak-check/watch/gui surfaces all exposed via feature flags; **PPU cache now wired end-to-end (2026-12-30): `pascal compile unit.pas` emits `.ppu` (postcard v2), `pascal info` reads it, `--no-ppu` works; the previously-ignored `--no-cache` flag removed**. Remaining gaps: `.ppu` not yet consumed by program builds (uses-resolution from source only), `-I`/`--debug` compile flags still silent no-ops, LSP diagnostics minimal |
@@ -41,7 +41,7 @@ Recently fixed:
 
 Build system with `pascal.toml` manifest, dependency management (path/git/registry cache), lock file, incremental cache, and topological build ordering.
 
-10 example programs at varying complexity levels validate the full pipeline (source → lexer → parser → interpreter).
+16 example programs at varying complexity levels validate the full pipeline (source → lexer → parser → interpreter).
 
 ---
 
@@ -279,7 +279,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, mcp-server, gui, deps, bench, leak-check — 19 subcommands)
 - [x] Build system (pascal.toml, pascal.lock, dependency resolution, incremental cache)
 - [x] Basic generic type parameters (parser + interpreter substitution)
-- [x] 427 tests passing (210 unit + 214 integration + 3 doctests)
+- [x] 433 tests passing (214 unit + 216 integration + 3 doctests)
 - [x] `tests/docs_sync.rs` enforces test-count + module-list reconciliation across README/ARCHITECTURE/SPEC/TODO/MEMORY (9 tests)
 
 ---
@@ -365,3 +365,4 @@ See `AGENTS.md` for the full development loop. Each entry here records a notable
 | 2026-12-30 | bincode → postcard migration (RUSTSEC-2025-0141) | RUSTSEC-2025-0141 covers **all** bincode versions (project unmaintained 2025-12-16) and bincode 3.0 on crates.io is a deliberate compile-error release (xkcd.com/2347 — dependabot's suggested target is a trap), so the interim bincode-2 swap didn't clear the audit gate. Final: `postcard = { version = "1", default-features = false, features = ["alloc"] }` (serde-based, maintained; COBS framing layer `cobs` is unconditional in 1.2 — tiny). `PpuFile::load`/`save` → `postcard::from_bytes`/`to_allocvec`; format version 1→2; legacy `.ppu` → `LoadError` (safe: `.ppu` is a SHA-256-keyed cache, no CLI callers of save/load_from_ppu). +3 tests (round-trip, garbage, truncated) → 418 total. `cargo audit` clean of bincode; dependabot PR #5 closable. |
 | 2026-12-30 | Scorecard re-score → wiring fix: PPU cache wired end-to-end | Step 7 re-score found wiring at an effective 3/5: `pascal compile` had **no unit path at all**, `--no-ppu`/`--no-cache` were destructured with `..` and silently ignored, and the entire PPU layer (loader + postcard format) was dead library API while SPEC/ARCHITECTURE advertised it. Fixes: `compile_file` now classifies unit vs program files (`first_meaningful_word`, comment-aware) and emits `<unit>.ppu` via the previously-dead `ModuleLoader::save_to_ppu` (`--no-ppu` respected); the lying `--no-cache` flag removed from CLI + SPEC/README/INTERFACES; `pascal info` round-trips real artifacts. Discovered en route and fixed: **the lexer had no `(*...*)` comment pattern** (Pascal's third comment form) — `{...}` and `//` were stripped but `(*` banners broke both unit and program parsing; added `ParenStarComment` regex (body `([^*]|\*\[^)])*` — the naive `[^)]*` truncates on embedded `)`) + skip wiring in `next_token`/`peek_token` + 4 lexer tests. SPEC documents the honest limitation: `.ppu` produced but not yet consumed by program builds. +9 tests (4 lexer unit, 5 CLI integration via assert_cmd) → 427 total across 20 test files. |
 | 2026-12-30 | Dead `gimli` dep + LSP dead-field removal | Dependency-cleanup iteration (TODO Dependencies item): `gimli` optional dep + `debug` feature were declared but never referenced (`cfg(feature = "debug")` count: 0). Diagnosis shortcut: `cargo check --all-features` now *self-reports* unused optional deps via cargo's manifest lint ("unused dependency `gimli`") — the grep-only audit got a machine gate. Removed dep + feature; gimli@0.31.1 + fallible-iterator out of the lockfile (−2 crates), transitive gimli@0.32.3 (via pprof→backtrace→addr2line) untouched. Fixed `lsp_server.rs` `Document.version` dead field (FULL sync doesn't track versions; LSP params carry it anyway). Also fixed the stale "355 automated tests" count in the `Cargo.toml` description → 427 (docs_sync doesn't read Cargo.toml — hand-caught). Verification: 427/427 default, 454/454 `--all-features`, clippy 0 warnings, fmt clean. Docs: ARCHITECTURE.md, docs/DEPENDENCIES.md, TODO. |
+| 2026-12-30 | `forward` declarations (language fidelity) | MEMORY §9's documented pitfall fixed: the parser accepted `function Foo(...); forward;` but registration collided — forward stub + implementation share a name and `FunctionRegistry::register_function` hard-errors on duplicates, so *every* forward program died with "Function 'X' already defined" (repro'd first). Fix in `FunctionConverter::register_from_block` (`src/interpreter/functions.rs`): skip `is_forward` stubs, then validate none left unresolved → `Forward declaration not solved: X` (FPC semantics; the old forward-without-impl behavior was a silently-registered bodyless no-op). Value-level mutual-recursion test (is-even/is-odd via `get_variable_value`) + 3 registry tests; example 16 added (+2 example tests). Counts → 433 (214 unit + 216 integration + 3 doctests), 460 with `--all-features`. **Found en route, documented not fixed (mature module)**: `pascal compile` on the same program exits 0 but emits zero function symbols — codegen drops forward/impl decls entirely; interpreter-only fidelity for now. Test-expectation lesson: my first assertion expected `IsOdd(7) = false` — an arithmetic slip in the *test*, not an interpreter bug (IsOdd(n) is true iff n odd); traced the negation chain by hand before blaming the runtime. |

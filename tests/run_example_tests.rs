@@ -564,3 +564,20 @@ fn test_example_15_operator_overloads_run() {
     let source = include_str!("../examples/15_operator_overloads.pas");
     run_example(source).unwrap();
 }
+
+// ========== 16: Forward declarations (mutual recursion) ==========
+
+#[test]
+fn test_example_16_forward_parse() {
+    let source = include_str!("../examples/16_forward_declarations.pas");
+    parse_only(source).unwrap();
+}
+
+#[test]
+fn test_example_16_forward_run() {
+    // Pre-2026-12-30 this failed with "Function 'IsEven' already defined":
+    // forward stubs registered as bodyless functions and collided with the
+    // real implementation. Registration now skips `forward` stubs.
+    let source = include_str!("../examples/16_forward_declarations.pas");
+    run_example(source).unwrap();
+}
