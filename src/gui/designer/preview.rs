@@ -96,7 +96,7 @@ fn draw_control(
     };
 
     // Child UI confined to the component's design-time rectangle.
-    let mut content = |ui: &mut egui::Ui| match control.kind {
+    let content = |ui: &mut egui::Ui| match control.kind {
         ControlKind::Button => {
             if ui
                 .add_enabled(enabled, egui::Button::new(control.text_prop("Caption")))

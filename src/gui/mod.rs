@@ -6,7 +6,7 @@
 //! center. Run/Compile shell out to the `pascal` binary so behavior matches
 //! the CLI exactly.
 
-mod designer;
+pub mod designer;
 mod editor;
 mod runner;
 
@@ -139,7 +139,7 @@ impl GuiApp {
         if self.files.is_empty() {
             return;
         }
-        if self.files[self.active].path == PathBuf::from("untitled.pas") {
+        if self.files[self.active].path == *"untitled.pas" {
             self.save_active_as();
             return;
         }
@@ -312,15 +312,12 @@ impl GuiApp {
         if ctx.input(|i| i.key_pressed(egui::Key::Delete))
             && self.view == View::Design
             && self.sel.is_some()
+            && let Some(file) = self.files.get_mut(self.active)
+            && let Some(form) = file.form.as_mut()
+            && let Some(i) = self.sel.take()
         {
-            if let Some(file) = self.files.get_mut(self.active) {
-                if let Some(form) = file.form.as_mut() {
-                    if let Some(i) = self.sel.take() {
-                        form.remove_control(i);
-                        file.form_dirty = true;
-                    }
-                }
-            }
+            form.remove_control(i);
+            file.form_dirty = true;
         }
     }
 
@@ -530,7 +527,7 @@ impl GuiApp {
         let file = &mut self.files[self.active];
         let output = egui::TextEdit::multiline(&mut file.text)
             .desired_rows(30)
-            .layouter(&editor::pascal_layouter)
+            .layouter(&mut |ui, text, wrap| editor::pascal_layouter(ui, text, wrap))
             .show(ui);
 
         // Status: line/col from the cursor when the editor has one.
@@ -616,14 +613,14 @@ impl eframe::App for GuiApp {
 
         // Project tree.
         egui::Panel::left("project_panel")
-            .default_width(200.0)
-            .width_range(140.0..=400.0)
+            .default_size(200.0)
+            .size_range(140.0..=400.0)
             .show(ui, |ui| self.project_panel(ui));
 
         // Messages.
         egui::Panel::bottom("messages_panel")
-            .default_height(140.0)
-            .height_range(60.0..=400.0)
+            .default_size(140.0)
+            .size_range(60.0..=400.0)
             .resizable(true)
             .show(ui, |ui| self.messages_panel(ui));
 

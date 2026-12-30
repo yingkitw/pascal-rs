@@ -4,20 +4,20 @@
 
 ## Current Status
 
-**377 tests passing** (178 unit + 196 integration + 3 doctests). Build clean.
+**427 tests passing** (210 unit + 214 integration + 3 doctests). Build clean.
 
 ### Codebase scorecard (2026-09-16)
 
 | Dimension | Score | Evidence |
 |---|---|---|
-| Correctness & coverage | **5/5** | `cargo test` green 377/377 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
-| Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution all match Pascal semantics; no FPC conformance test suite yet |
+| Correctness & coverage | **5/5** | `cargo test` green 399/399 (re-verified 2026-12-14); 0 ignored; 0 failing; 3 doctests |
+| Language fidelity | **4/5** | Standard Pascal + Object Pascal subset verified against 10 example programs; 1-based indexing, set ops, virtual dispatch, generic substitution, record methods + operator overloading (2026-12-30), named record type vars all match Pascal semantics; no FPC conformance test suite yet |
 | Maintainability | **4/5** | `cargo clippy --all-targets` **0 warnings** on Rust 1.100 (verified 2026-12-14); `cargo fmt --check` clean repo-wide + enforced in CI (dedicated fmt commit 2026-12-14); doc-test sync enforced by `tests/docs_sync.rs`; no coverage instrumentation in CI (off roadmap per 2026-09-16 user directive); no mutation testing |
-| Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-14 audit); `tests/docs_sync.rs` enforces counts + CLI surface |
-| Wiring & ergonomics | **4/5** | All 19 CLI subcommands wired (`src/main.rs` `Commands` enum); LSP/MCP/profiler/leak-check/watch/gui surfaces all exposed via feature flags; `pascal mcp-server` runs over stdio with `--features mcp`; CI on push/PR (build, test, doctest, clippy `-D warnings`, cargo audit) |
-| Footprint | **5/5** | ~3 MB release binary; 16 direct prod deps, all lean; `default = []` keeps LSP/MCP/GUI code paths out by default |
+| Docs alignment | **5/5** | All 24 MD files reconciled to actual code (2026-12-30 re-audit); `tests/docs_sync.rs` enforces counts + CLI surface. Known blind spot: docs_sync checks counts, not feature *claims* — the PPU-cache claim drift (documented flags that did nothing) was found by hand on 2026-12-30 and fixed |
+| Wiring & ergonomics | **4/5** | All 19 CLI subcommands wired (`src/main.rs` `Commands` enum); LSP/MCP/profiler/leak-check/watch/gui surfaces all exposed via feature flags; **PPU cache now wired end-to-end (2026-12-30): `pascal compile unit.pas` emits `.ppu` (postcard v2), `pascal info` reads it, `--no-ppu` works; the previously-ignored `--no-cache` flag removed**. Remaining gaps: `.ppu` not yet consumed by program builds (uses-resolution from source only), `-I`/`--debug` compile flags still silent no-ops, LSP diagnostics minimal |
+| Footprint | **5/5** | ~3 MB release binary; 16 direct prod deps, all lean (bincode 2 as of 2026-12-30, feature-swept — no default features); `default = []` keeps LSP/MCP/GUI code paths out by default |
 
-**Total: 27/30.** Weakest dimension: **maintainability (4/5)** and language fidelity (4/5).
+**Total: 27/30.** Weakest dimension: **maintainability (4/5)** and language fidelity (4/5). (2026-12-30 re-score: wiring was effectively 3/5 before the PPU-cache fix — advertised flags did nothing — now 4/5; docs alignment survives an audit that found feature-claim drift.)
 
 **Next-up from this scorecard** (highest leverage, smallest blast radius):
 1. `tests/docs_sync.rs` — enforces test-count + module-list reconciliation (done 2026-09-16)
@@ -36,6 +36,8 @@ Recently fixed:
 - **x86-64 codegen**: `arr[i] := val` no longer aborts the whole compilation; emits a placeholder comment and continues. All 10 example programs now compile end-to-end through the codegen.
 - **`pascal check`**: previously returned "Success" on syntactically broken programs that the parser recovered from. Now also reports the recovered errors and exits 1.
 - **`pascal repl`**: bare expressions like `1+2` or `'hello'` now evaluate and print the result (previously errored with "Empty statement").
+- **Named record type vars**: `var p: TPoint` used to default to `Integer(0)` (parser stamps `Type::Alias` with a dummy target; nothing resolved the named type), so `p.x := 3` was silently lost. The interpreter now registers named type definitions and resolves aliases with a cycle guard.
+- **`proptest_dfm` flakiness**: the color generator multiplied `seed as u32 * 2654435761`, overflowing u32 for seed ≥ 2 → debug panic on random proptest seeds. Now uses wrapping ops.
 
 Build system with `pascal.toml` manifest, dependency management (path/git/registry cache), lock file, incremental cache, and topological build ordering.
 
@@ -121,7 +123,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 
 ### Architecture & Codebase
 - [x] Unify AST types — `ast.rs` is the single unified module; `enhanced_ast` removed from docs
-- [x] Modularize large source files — interpreter split into `interpreter/` with `value` submodule
+- [x] Modularize large source files — interpreter split into `interpreter/` with `value` submodule; second round (2026-12-28): `interpreter/mod.rs` 2306→199 lines split into `registry`/`exec`/`eval`/`calls`/`ops` impl modules; `parser/decl.rs` 2131→415 lines split into `decl_units`/`decl_classes`/`decl_procs`/`decl_types` (mechanical, zero semantic changes, cross-sibling helpers widened to `pub(super)`)
 - [x] Migrate or re-enable commented-out modules — formatter re-enabled in lib
 - [x] Improve `From` conversions between module error types for cleaner error chaining
 - [x] Optional minimal build profile (no LSP/MCP/GUI) for smaller binary — `full` feature
@@ -172,12 +174,14 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [ ] AFL/libFuzzer fuzz testing — not yet wired up (see `docs/FUZZ_TESTING.md` for setup guide)
 - [x] Performance regression tests with Criterion benchmarks — `benches/interpreter_bench.rs`, `pascal bench`
 - [x] Broader integration test coverage for interpreter edge cases — `tests/interpreter_edge_cases.rs`
-- [ ] Mutation testing framework for test quality assessment
+- [x] Mutation testing framework for test quality assessment — `cargo-mutants` wired via scoped `mutants.toml` + `docs/TESTING.md` § Mutation testing; baseline 2026-12-28 on `src/constant_eval.rs` found 7 caught / 59 missed (~11% kill rate, 68/187 mutants sampled) → fixed same day with table-driven inline tests (3 → 23 in that file; suite 178 → 199 unit tests, 399 total)
 - [ ] Automated code coverage reporting — no `codecov.yml` / `.github/workflows/coverage.yml` present yet
 - [x] Contract testing for module boundaries — `tests/contract_tests.rs`
+- [x] Delphi/Lazarus RAD form files — designer `.dfm`-dialect parser (`src/gui/designer/dfm.rs`) completing two-way form files; fixed never-compiled `gui` feature (missing `egui` dep, invalid `format!` brace, egui 0.37 API renames) so `cargo test --features gui` runs 221 tests; fixed malformed generated-unit codegen; added parser gate for generated units; parser now accepts qualified method impl heads (`procedure TClass.Method;`) and `initialization` sections (2026-12-28)
+- [x] Headless RAD run — `generate_runnable_program` emits a self-contained program (stub control classes + form class + `InitializeComponent`) that the interpreter executes; interpreter bug fixed en route (receiver field-writes inside methods, `b.Caption := v`); `examples/13_rad_form.pas` + pipeline test prove design → generate → run (2026-12-28)
 - [ ] Visual regression testing for GUI components
 - [x] Load testing for compilation of large codebases — `tests/load_compile_test.rs`
-- [ ] Cross-platform compatibility test matrix — CI exists (`.github/workflows/ci.yml`) but only runs `ubuntu-latest`; no macOS/Windows legs yet
+- [x] Cross-platform compatibility test matrix — `.github/workflows/ci.yml` now runs build + test + doctests on `ubuntu-latest`, `macos-latest`, and `windows-latest` (`fail-fast: false`); fmt/clippy stay in a single platform-independent `lint` job on ubuntu. macOS leg verified locally (399/399 on arm64); src/ audited OS-clean (no `cfg(unix)`/`libc`/absolute paths); Windows leg unverifiable locally but default-feature build has no GUI/display/C deps (2026-12-28)
 - [x] Security vulnerability scanning in dependencies — `cargo audit` via `rustsec/audit-check` in CI `audit` job
 
 ### Dependencies
@@ -186,6 +190,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Dependency vulnerability scanning and alerts — `cargo audit` in CI; Dependabot security updates via `.github/dependabot.yml`
 - [x] Dependency update automation with security checks — `.github/dependabot.yml` (cargo weekly, github-actions monthly)
 - [ ] Develop custom lightweight alternatives for critical paths
+- [x] Remove dead optional dependency `gimli` — DONE 2026-12-30: `gimli = { optional = true }` + `debug = ["gimli"]` feature deleted (nothing in `src/` referenced either; cargo's own manifest lint — "unused dependency `gimli`" — confirmed). Lockfile: gimli@0.31.1 + `fallible-iterator` dropped (−2 crates); gimli@0.32.3 remains as a genuine transitive of `pprof → backtrace → addr2line`. Also fixed the `lsp_server.rs` `Document.version` dead-field warning under `--all-features` (field removed — server uses FULL sync, version tracking is only meaningful for INCREMENTAL). `cargo check --all-features` now warning-free. Docs updated: ARCHITECTURE.md dep table, docs/DEPENDENCIES.md feature table
 - [x] Implement feature-gated dependencies to reduce binary size — Cargo features
 - [x] Add dependency version compatibility matrix — `docs/DEPENDENCY_MATRIX.md`
 - [x] Create reproducible builds with exact dependency versions — `pascal.lock` + exact Cargo.lock
@@ -218,7 +223,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] Pointer/reference support — `pointer ^T` parses and interpreter handles `new`/`dispose` (no GC)
 - [x] Interpreter dispatch for inline class method bodies — DONE 2026-12-14: `method_self` receiver stack, `call_dotted`/`invoke_method`/`instantiate_class`/`find_method_ctx` in `src/interpreter/mod.rs`; constructors, instance calls, implicit/explicit `self`, inheritance + override dispatch, `is`/`as` parsing — see `examples/12_inline_class_methods.pas`
 - [ ] Variant records and discriminated unions
-- [ ] Operator overloading for custom types — interface declared in `advanced_types.rs`, parser/integrator pending
+- [x] Operator overloading for custom types — DONE 2026-12-30: Delphi advanced-record operators. Parser accepts `class operator Add(A, B: TPoint): TPoint;` signatures in record bodies (`Type::Record.methods`, `is_class_method`) and `class operator TPoint.Add(...)` impl heads at block level; `register_block_types` maps operator words (Add/Subtract/Multiply/Divide/Equal/NotEqual/Less/Greater) to `OperatorOverload` entries keyed on the record's canonical `Type::Alias` name (the runtime dispatch in `eval.rs`/`registry.rs` already existed — this filled in parser + integrator). Records normalize field keys and type names canonically; `call_dotted` dispatches bare `TPoint.Add(a, b)` to class-level record members (no receiver). Limitations: no `Implicit`/`Explicit` conversions, unary ops, `<=`/`>=`, compound assignment; class bodies don't support `class operator` (records only, per Delphi)
 - [ ] Custom attributes and annotations system
 - [ ] Partial units and interface sections
 
@@ -229,7 +234,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [ ] Cloud compilation service with remote caching
 - [ ] Plugin system for extending compiler functionality
 - [x] Foreign function interface (FFI) for C/C++ libraries — `src/ffi.rs`, wired into interpreter
-- [ ] Migrate off `bincode` 1.x — unmaintained (RUSTSEC-2025-0141, INFO); dependabot PR #5 (bincode 3.0) is API-breaking: `src/ppu.rs` uses v1 `serialize`/`deserialize` and the .ppu format would change. Candidates: bincode 3 serde API, postcard, rkyv — needs a format-version decision
+- [x] Migrate off `bincode` 1.x — DONE 2026-12-30: replaced with **postcard** (`serde`-based, actively maintained, varint-compact). Path taken: bincode 3.0 on crates.io is deliberately uncompilable (xkcd.com/2347 protest release — dependabot's suggested target is a trap), and RUSTSEC-2025-0141 covers **all** bincode versions (project unmaintained since 2025-12-16), so bincode 2 would not clear the audit gate. `PpuFile` format version 1→2; legacy `.ppu` files fail deserialization → `LoadError` (graceful: the `.ppu` is a SHA-256-keyed cache and neither `save_to_ppu` nor `load_from_ppu` currently has CLI callers — only `pascal info` reads them, with a friendly error arm). Round-trip + garbage + truncated tests added in `src/ppu.rs`. Features swept: `default-features = false, features = ["alloc"]` drops COBS framing… except postcard 1.2 pulls `cobs` unconditionally (tiny). Lockfile: bincode (+`unty`) out, postcard (+`cobs`, +`thiserror`) in; net +1 crate. `cargo audit` now clean of bincode
 - [ ] Database connectivity libraries (SQL, NoSQL)
 - [ ] HTTP client and server libraries
 - [ ] GUI framework bindings (Qt, GTK, wxWidgets)
@@ -274,7 +279,7 @@ Build system with `pascal.toml` manifest, dependency management (path/git/regist
 - [x] CLI (init, build, run, add, remove, compile, info, clean, fmt, check, doc, debug, repl, lsp, mcp-server, gui, deps, bench, leak-check — 19 subcommands)
 - [x] Build system (pascal.toml, pascal.lock, dependency resolution, incremental cache)
 - [x] Basic generic type parameters (parser + interpreter substitution)
-- [x] 377 tests passing (178 unit + 196 integration + 3 doctests)
+- [x] 427 tests passing (210 unit + 214 integration + 3 doctests)
 - [x] `tests/docs_sync.rs` enforces test-count + module-list reconciliation across README/ARCHITECTURE/SPEC/TODO/MEMORY (9 tests)
 
 ---
@@ -293,7 +298,7 @@ Research from the 2026-09-16 audit. Use `web2md` MCP (`https://web2md.net/api/mc
 - [x] **Inline class method bodies** — DONE 2026-12-14 (see Phase 1.2 note)
 - [x] **Generics with constraints** (`T: class`, `T: IInterface`, `T: ClassName`) — enforced at instantiation; variance and generic methods remain
 - [ ] **Anonymous methods** (closures) — Delphi/Rider standard
-- [ ] **Records with methods** (advanced / value-type methods) — Delphi feature, pascal-rs records have fields only
+- [x] **Records with methods** (advanced / value-type methods) — DONE 2026-12-30: method signatures in record bodies (`procedure TPoint.Init(...);`), qualified impl heads resolved through the function registry, value-type write-back via `invoke_method`, parameterless function calls via the `Variable` path. Fixed en route: `var p: TPoint` (named record type) used to default to `Integer(0)` — the parser stamps `Type::Alias` with a dummy target and nothing resolved named types; the interpreter now registers named type definitions and resolves aliases (with a cycle guard). Record field keys normalized to lowercase to match the interpreter's case-insensitive field lookups. Limitations: no record constructors, `class` methods, operator overloads, or visibility sections on records; generic record instances don't dispatch methods (`type_name` unstamped)
 - [ ] **RTTI / `TypeInfo` / attributes** — Delphi has `TypInfo` unit; pascal-rs has `TypeName()` only
 - [ ] **`TStringBuilder`** for high-throughput string building
 
@@ -354,3 +359,9 @@ See `AGENTS.md` for the full development loop. Each entry here records a notable
 | 2026-12-14 | Dependabot PR triage + dep bumps | sha2 0.11 + criterion 0.8 landed on main (2da2a90) — required code fixes: `Sha256::digest` lost `LowerHex` → shared `to_hex_lower` helper; `criterion::black_box` deprecated → `std::hint::black_box`. Closed #1 (cocoa dep removed), #3/#4 (superseded). #5 bincode 3.0 left open — API-breaking, .ppu format change, tracked as TODO item. Scorecard: maintainability 3→4/5 (fmt gate live). |
 | 2026-12-14 | CI workflow + stale-checkbox sweep | Added `.github/workflows/ci.yml` (checkout → stable toolchain + clippy → `cargo build --all-targets` → `cargo test` → `cargo test --doc` → `cargo clippy --all-targets -- -D warnings`; rust-cache; no `cargo fmt` gate — repo-wide rustfmt drift documented in MEMORY.md §13). Checkbox audit: lambdas were already implemented (`Expr::Lambda`/`call_closure` + tests) → marked done; `destructor` bodies already dispatch as ordinary method calls (`c.Destroy` verified) → reworded to reflect only automatic destruction is missing. |
 | 2026-12-14 | Generic type parameter constraints | `ast::GenericParam{name, constraint}` replaced `Vec<String>` in `TypeDecl.type_parameters`/`GenericTypeDefinition`; parser accepts `T: Name`/`T: class`; `Interpreter::check_generic_constraints` enforces at instantiation (class keyword, class-name inheritance via `class_is_a`, interface via `implements`+interface parents). Fixed latent ordering bug: `register_block_classes` now runs before `declare_block_vars` so constraints can resolve class/interface names. +4 tests → 377 total. Also removed redundant `package.homepage` (clippy `redundant_homepage`, 0 warnings now). |
+| 2026-12-30 | Records with methods (Delphi advanced records) | Parser: record bodies accept method signatures (`parse_record_method_signature`), `Type::Record` gained `methods: Vec<MethodDecl>` (`#[serde(default)]` for .ppu compat). Interpreter: `types: HashMap<String, Type>` registry in `register_block_types`; alias resolution in `default_value_for_type` (depth-guarded, fixes `var p: TPoint` → Integer bug); record-method dispatch via `find_record_method` + `invoke_record_method` (signature from type decl, body from qualified impl head in the function registry, executed through `invoke_method` → method_self stack + value-type write-back). Parameterless record calls handled in `eval_variable`'s dotted arm (they parse as `Variable`, not `FunctionCall`). Field keys lowercased at value creation. +8 tests (2 parser unit, 5 integration, 1 example) → 407 total; example 14 added. |
+| 2026-12-30 | Fix flaky `proptest_dfm` color-generator overflow | `tests/proptest_dfm.rs:51` computed `seed as u32 * 2654435761` — overflows u32 for any proptest seed ≥ 2, panicking in debug builds ("attempt to multiply with overflow"). proptest reseeds every run → the `--features gui` suite was flaky. Fixed with `wrapping_mul`/`wrapping_add` (scramble stays deterministic). Verified stable across 5 fresh-seed runs. Found while running the `--all-features` gate; unrelated to record methods. |
+| 2026-12-30 | Operator overloading (Delphi advanced records) | Parser: record bodies accept `class operator <Word>(params): T;` signatures (`parse_record_method_signature(true)`, `is_class_method`); block level accepts `class operator TPoint.Add(...)` impl heads → functions registry. Interpreter: `register_block_types` builds `OperatorOverload` entries from record class-methods via `OverloadableOperator::from_operator_word`; param types normalized (`Simple(Integer)`→`Integer`, record aliases→canonical spelling) to match `type_of_value`'s runtime keys; canonical type-name stamping (`type_names` map) makes dispatch case-robust; `call_dotted` error arm dispatches bare `TPoint.Add(a, b)` (Nil receiver, no write-back). **Debugging lesson**: the sig parser initially read its method name from the unconsumed `operator` keyword → `parse_type` failed → `if let Ok` silently dropped the whole type → recovery derailed; op1/op3/op4 "passed" as silently-empty programs — always assert parsed AST contents or runtime values, never trust exit 0 from `pascal run`. +8 tests (2 parser unit, 5 integration, 1 example) → 415 total; example 15 added. |
+| 2026-12-30 | bincode → postcard migration (RUSTSEC-2025-0141) | RUSTSEC-2025-0141 covers **all** bincode versions (project unmaintained 2025-12-16) and bincode 3.0 on crates.io is a deliberate compile-error release (xkcd.com/2347 — dependabot's suggested target is a trap), so the interim bincode-2 swap didn't clear the audit gate. Final: `postcard = { version = "1", default-features = false, features = ["alloc"] }` (serde-based, maintained; COBS framing layer `cobs` is unconditional in 1.2 — tiny). `PpuFile::load`/`save` → `postcard::from_bytes`/`to_allocvec`; format version 1→2; legacy `.ppu` → `LoadError` (safe: `.ppu` is a SHA-256-keyed cache, no CLI callers of save/load_from_ppu). +3 tests (round-trip, garbage, truncated) → 418 total. `cargo audit` clean of bincode; dependabot PR #5 closable. |
+| 2026-12-30 | Scorecard re-score → wiring fix: PPU cache wired end-to-end | Step 7 re-score found wiring at an effective 3/5: `pascal compile` had **no unit path at all**, `--no-ppu`/`--no-cache` were destructured with `..` and silently ignored, and the entire PPU layer (loader + postcard format) was dead library API while SPEC/ARCHITECTURE advertised it. Fixes: `compile_file` now classifies unit vs program files (`first_meaningful_word`, comment-aware) and emits `<unit>.ppu` via the previously-dead `ModuleLoader::save_to_ppu` (`--no-ppu` respected); the lying `--no-cache` flag removed from CLI + SPEC/README/INTERFACES; `pascal info` round-trips real artifacts. Discovered en route and fixed: **the lexer had no `(*...*)` comment pattern** (Pascal's third comment form) — `{...}` and `//` were stripped but `(*` banners broke both unit and program parsing; added `ParenStarComment` regex (body `([^*]|\*\[^)])*` — the naive `[^)]*` truncates on embedded `)`) + skip wiring in `next_token`/`peek_token` + 4 lexer tests. SPEC documents the honest limitation: `.ppu` produced but not yet consumed by program builds. +9 tests (4 lexer unit, 5 CLI integration via assert_cmd) → 427 total across 20 test files. |
+| 2026-12-30 | Dead `gimli` dep + LSP dead-field removal | Dependency-cleanup iteration (TODO Dependencies item): `gimli` optional dep + `debug` feature were declared but never referenced (`cfg(feature = "debug")` count: 0). Diagnosis shortcut: `cargo check --all-features` now *self-reports* unused optional deps via cargo's manifest lint ("unused dependency `gimli`") — the grep-only audit got a machine gate. Removed dep + feature; gimli@0.31.1 + fallible-iterator out of the lockfile (−2 crates), transitive gimli@0.32.3 (via pprof→backtrace→addr2line) untouched. Fixed `lsp_server.rs` `Document.version` dead field (FULL sync doesn't track versions; LSP params carry it anyway). Also fixed the stale "355 automated tests" count in the `Cargo.toml` description → 427 (docs_sync doesn't read Cargo.toml — hand-caught). Verification: 427/427 default, 454/454 `--all-features`, clippy 0 warnings, fmt clean. Docs: ARCHITECTURE.md, docs/DEPENDENCIES.md, TODO. |

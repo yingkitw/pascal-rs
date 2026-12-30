@@ -56,8 +56,7 @@ pascal compile program.pas --parallel -O 2
 | `--debug` | `-d` | Generate debug info (accepted; currently a no-op) |
 | `--verbose` | `-v` | Verbose output |
 | `--quiet` | `-q` | Minimal output |
-| `--no-cache` | | Don't use cached PPU files |
-| `--no-ppu` | | Don't generate PPU files |
+| `--no-ppu` | | Don't generate PPU files for unit compiles |
 | `-D` / `--define <SYMBOL>` | | Define symbol for conditional compilation |
 | `--target <native\|wasm>` | | Compilation target |
 

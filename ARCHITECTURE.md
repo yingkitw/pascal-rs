@@ -52,7 +52,7 @@ pascal-rs/
 │   │
 │   ├── build_system.rs            # Package manager & build system
 │   ├── deps.rs                    # Dependency resolution (path/git/version)
-│   ├── ppu.rs                     # Precompiled unit cache (.ppu format, bincode)
+│   ├── ppu.rs                     # Precompiled unit cache (.ppu format, postcard)
 │   ├── incremental.rs             # SHA-256 cache invalidation
 │   ├── loader.rs                  # Unit / module loader (thread-safe)
 │   ├── parallel.rs                # rayon-based parallel compilation (ParallelConfig, ParallelCompiler, ProgressTracker, CompilationWorker)
@@ -89,8 +89,8 @@ pascal-rs/
 │       ├── block.rs               # Block::empty(), Block::with_statements()
 │       └── string_utils.rs        # escape, unescape, case conversion
 │
-├── tests/                         # 196 integration tests across 19 files
-│   ├── run_example_tests.rs       # 20 example-pipeline tests
+├── tests/                         # 214 integration tests across 20 files
+│   ├── run_example_tests.rs       # 21 example-pipeline tests
 │   ├── run_integration_tests.rs   # 10 end-to-end CLI tests
 │   ├── run_compiler_tests.rs      # 13 codegen tests
 │   ├── run_complex_validation_tests.rs # 9 complex validation tests
@@ -110,7 +110,7 @@ pascal-rs/
 │   ├── test_harness.rs            # 5 test harness helpers
 │   ├── docs_sync.rs               # 9 doc-consistency tests (test counts, CLI surface)
 │
-├── examples/                      # 12 numbered end-to-end .pas programs + extras
+├── examples/                      # 15 numbered end-to-end .pas programs + extras
 ├── stdlib/                        # Standard library units (System, SysUtils, Math, Strings, Classes, Core)
 ├── docs/                          # 15 supplementary docs (best practices, fuzz, …)
 ├── benches/                       # Criterion benchmarks (interpreter_bench.rs)
@@ -151,7 +151,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
                                                   NASM/GCC → binary
                                                           │
                                                           ▼
-                                                   PPU cache (bincode)
+                                                   PPU cache (postcard)
                                                    for downstream units
 ```
 
@@ -219,9 +219,9 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 ## Design Principles
 
-- **DRY**: Single unified `ast.rs`; `interpreter/` modularized into value / runtime / scoping / functions / builtins
+- **DRY**: Single unified `ast.rs`; `interpreter/` modularized into value / runtime / scoping / functions / builtins + registry / exec / eval / calls / ops impl splits; parser declarations split into decl / decl_units / decl_classes / decl_procs / decl_types
 - **KISS**: Single crate, simple module boundaries, trait-based extensibility
-- **Testability**: 178 inline unit tests + 196 integration tests + 3 doctests = 377 tests; trait-based interfaces for swappable backends
+- **Testability**: 210 inline unit tests + 214 integration tests + 3 doctests = 427 tests; trait-based interfaces for swappable backends
 - **Performance**: `logos` for lexing, `rayon` for parallel compilation, SHA-256 incremental cache
 - **Mature module policy**: lexer, parser, ast, interpreter/value, optimizer, unit_codegen, build_system are frozen — extend via new modules, don't reshape
 
@@ -232,7 +232,7 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `logos` | Lexer / tokenization |
 | `clap` | CLI argument parsing (derive) |
 | `anyhow` / `thiserror` | Error handling |
-| `serde` / `serde_json` / `bincode` / `toml` | Serialization (PPU, manifests, lockfile, MCP types) |
+| `serde` / `serde_json` / `postcard` / `toml` | Serialization (PPU, manifests, lockfile, MCP types) |
 | `rayon` / `num_cpus` | Parallel compilation |
 | `colored` | Terminal output styling |
 | `strsim` | "Did you mean …?" suggestions |
@@ -242,7 +242,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `notify` | File-watcher for `--watch` mode |
 | `tower-lsp`, `tokio` | Language server (optional, `lsp` feature) |
 | `eframe`, `rfd` | Desktop GUI IDE (optional, `gui` feature) |
-| `gimli` | DWARF debug info (optional, `debug` feature) |
 | `pprof` | CPU profiling flamegraph (optional, `profile` feature) |
 
 Dev: `assert_cmd`, `predicates`, `tempfile`, `assert_matches`, `proptest`, `criterion`.

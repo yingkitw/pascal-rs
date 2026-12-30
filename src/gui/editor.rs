@@ -3,8 +3,8 @@
 //! always match what the compiler accepts.
 
 use crate::gui::designer::FormModel;
-use pascal::Token;
-use pascal::lexer::Lexer;
+use crate::lexer::Lexer;
+use crate::tokens::Token;
 use std::path::{Path, PathBuf};
 
 /// An open `.pas` file plus its optional visual form definition.
@@ -18,16 +18,6 @@ pub struct SourceFile {
 }
 
 impl SourceFile {
-    pub fn new_untitled() -> SourceFile {
-        SourceFile {
-            path: PathBuf::from("untitled.pas"),
-            text: String::new(),
-            dirty: true,
-            form: None,
-            form_dirty: false,
-        }
-    }
-
     pub fn load(path: &Path) -> std::io::Result<SourceFile> {
         let text = std::fs::read_to_string(path)?;
         let form = FormModel::load(path);
@@ -49,15 +39,15 @@ impl SourceFile {
 
     /// Write the source text and the sidecar form file (if any).
     pub fn save(&mut self) -> std::io::Result<()> {
-        if self.dirty || self.path == PathBuf::from("untitled.pas") {
+        if self.dirty || self.path == *"untitled.pas" {
             std::fs::write(&self.path, &self.text)?;
             self.dirty = false;
         }
-        if let Some(form) = &self.form {
-            if self.form_dirty {
-                form.save(&self.path)?;
-                self.form_dirty = false;
-            }
+        if let Some(form) = &self.form
+            && self.form_dirty
+        {
+            form.save(&self.path)?;
+            self.form_dirty = false;
         }
         Ok(())
     }
@@ -291,8 +281,8 @@ mod tests {
     #[test]
     fn line_col_counts() {
         assert_eq!(char_index_to_line_col("ab\ncd", 0), (1, 1));
-        assert_eq!(char_index_to_line_col("ab\ncd", 3), (2, 2));
-        assert_eq!(char_index_to_line_col("ab\ncd", 5), (2, 4));
+        assert_eq!(char_index_to_line_col("ab\ncd", 3), (2, 1));
+        assert_eq!(char_index_to_line_col("ab\ncd", 4), (2, 2));
     }
 
     #[test]

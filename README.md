@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust Edition](https://img.shields.io/badge/Rust-2024-orange.svg)](https://doc.rust-lang.org/edition-guide/rust-2024/index.html)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)](#)
-[![Tests](https://img.shields.io/badge/tests-377_passing-brightgreen.svg)](#-testing)
+[![Tests](https://img.shields.io/badge/tests-427_passing-brightgreen.svg)](#-testing)
 [![GitHub stars](https://img.shields.io/github/stars/yingkitw/pascal-rs.svg?style=social)](https://github.com/yingkitw/pascal-rs/stargazers)
 
 > **TL;DR** — `pascal-rs` is a complete Pascal toolchain in a single Rust binary: a tree-walking interpreter, an x86-64 code generator, and a `cargo`/`npm`-style package manager. Run a `.pas` file with one command, or build a multi-unit project with `pascal.toml`.
@@ -29,9 +29,9 @@ In one binary you get:
 | Metric | Value |
 |---|---|
 | Source size | ~25,000 lines of Rust across 70 files |
-| Tests | **377 passing** (178 unit + 196 integration + 3 doctests) |
+| Tests | **427 passing** (210 unit + 214 integration + 3 doctests) |
 | Standard library | 6 units (System, SysUtils, Math, Strings, Classes, Core) |
-| Example programs | 12 numbered (10 validated end-to-end) |
+| Example programs | 15 numbered (all validated end-to-end) |
 | License | Apache-2.0 |
 | Rust edition | 2024 (MSRV 1.85) |
 
@@ -114,6 +114,7 @@ cargo build --release
 | Debug | `pascal debug file.pas` | REPL debugger with breakpoints & watch expressions |
 | Profile | `pascal run --profile --profile-output cpu.svg` (with `--features profile`) | CPU flamegraph via `pprof` |
 | Leak check | `pascal leak-check file.pas` | Detect unreleased heap allocations |
+| RAD designer | `pascal gui` (with `--features gui`) | Delphi-style visual form designer: palette, canvas, Object Inspector; two-way Delphi-like `.dfm` form files (`generate_dfm`/`parse_dfm`) and generated Pascal units (parse-gated against the project's own parser) |
 
 ### Build System
 
@@ -145,7 +146,7 @@ Constant folding, dead-code elimination, common subexpression elimination, funct
 - **Single binary** — interpreter, compiler, and package manager in one ~3 MB executable
 - **Built-in package manager** — no need for an external build tool
 - **Trait-extensible** — every compiler stage is behind a trait, so you can swap lexers/parsers/code generators for your own implementation
-- **Rich test suite** — 377 tests covering lexer, parser, AST, interpreter, optimizer, and code generator
+- **Rich test suite** — 427 tests covering lexer, parser, AST, interpreter, optimizer, and code generator
 
 ---
 
@@ -284,8 +285,7 @@ Options below apply to `pascal compile` (and where noted, `pascal run`):
 | `-S, --asm` | Generate assembly output |
 | `-d, --debug` | Debug information |
 | `-I, --include <DIR>` | Add unit search path |
-| `--no-cache` | Disable PPU caching |
-| `--no-ppu` | Don't generate PPU files |
+| `--no-ppu` | Don't generate PPU files for unit compiles |
 | `-j, --parallel` | Parallel compilation |
 | `--threads <N>` | Number of compilation threads (0 = auto) |
 | `-D, --define <SYMBOL>` | Define symbol for conditional compilation |
@@ -536,8 +536,8 @@ pascal-rs/
 │   ├── debugger.rs             # REPL debugger
 │   ├── leak_check.rs           # Heap leak analysis
 │   └── utils/                  # Helpers (ast_helpers, block, string_utils)
-├── tests/                      # 196 integration tests across 19 files
-├── examples/                   # 12 numbered example programs + extras
+├── tests/                      # 214 integration tests across 20 files
+├── examples/                   # 15 numbered example programs + extras
 ├── stdlib/                     # Standard library units (6 units)
 │   ├── System.pas
 │   ├── SysUtils.pas
@@ -579,9 +579,9 @@ pascal-rs/
 ## Testing
 
 ```bash
-cargo test                                    # All 377 tests
-cargo test --lib                              # 178 unit tests
-cargo test --test run_example_tests           # 20 example pipeline tests
+cargo test                                    # All 427 tests
+cargo test --lib                              # 201 unit tests
+cargo test --test run_example_tests           # 21 example pipeline tests
 cargo test --test run_integration_tests       # 10 integration tests
 cargo test --test run_compiler_tests          # 13 codegen tests
 cargo test --test run_complex_validation_tests # 9 complex validation tests
@@ -596,11 +596,11 @@ cargo test --doc                              # 3 doctests
 ### Test Breakdown
 
 ```
-Library unit tests            178
-Integration tests             186
+Library unit tests            210
+Integration tests             214
 Doc tests                       3
 ─────────────────────────────────
-Total                         377 (all passing)
+Total                         427 (all passing)
 ```
 
 ### Proptest Fuzzing
@@ -627,7 +627,7 @@ Cold release build of a 50-line Fibonacci program on Apple M1:
 | Codegen | ~0.4 ms |
 | **Total interpreter** | **~1.5 ms** |
 
-Wall time of `cargo test` (full suite, 377 tests): a few seconds on M1.
+Wall time of `cargo test` (full suite, 427 tests): a few seconds on M1.
 
 ---
 
@@ -748,5 +748,5 @@ If you use pascal-rs in research or academic work, please cite:
 ---
 
 <p align="center">
-  <strong>Made with Rust</strong> — 377 tests passing · Standard Pascal + Object Pascal subset · Compiler + Interpreter + Package Manager
+  <strong>Made with Rust</strong> — 427 tests passing · Standard Pascal + Object Pascal subset · Compiler + Interpreter + Package Manager
 </p>

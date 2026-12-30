@@ -36,6 +36,10 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `pascal mcp-server` | MCP server over stdio (requires `--features mcp`); library API also available (`pascal::McpServer`) — see `examples/mcp_parallel.rs` | ✅ Working |
 | `pascal gui [file]` | Open the visual IDE — editor + form designer (requires `--features gui`) | ✅ Working |
 
+### Form files (RAD designer, `--features gui`)
+
+The form designer persists forms as `<name>.form.json` sidecars and exchanges them as Delphi-like `.dfm` text (`object <Name>: <Type>` blocks, `Prop = Value` lines, single-quoted strings with `''` escapes, `|`-joined `Items` lists, `OnXxx = Handler` event bindings, `end`-terminated objects). `pascal::gui::designer::{generate_dfm, parse_dfm, generate_unit}` provide two-way form files and Delphi-style unit skeletons; generated units are validated against the project's own parser (`proptest` covers the writer⇄parser round-trip). Dialect limitations: no nested container children, no binary/hex values, unknown properties are ignored on read.
+
 ### Global Flags
 
 | Flag | Description |
@@ -47,11 +51,10 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `-S, --asm` | Generate assembly output |
 | `-d, --debug` | Debug information |
 | `-I, --include <DIR>` | Add unit search path |
-| `--no-cache` | Disable PPU caching |
 | `--parallel` / `-j` | Parallel compilation (`pascal compile`) |
 | `--threads <N>` | Number of compilation threads (0 = auto) |
 | `-D, --define <SYMBOL>` | Define symbol for conditional compilation |
-| `--no-ppu` | Don't generate PPU files (`pascal compile`) |
+| `--no-ppu` | Don't generate PPU files for unit compiles (`pascal compile`) |
 | `--target <native\|wasm>` | Codegen target (`wasm` emits `.wat`) |
 | `--watch` | Re-run on file change (`pascal run`) |
 | `--profile` / `--profile-output <FILE>` | CPU flamegraph (`pascal run`, `--features profile`) |
@@ -71,7 +74,7 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `char` | ✅ | ✅ | ⚠️ partial |
 | `string` | ✅ | ✅ | ✅ |
 | `array` (dynamic, multi-dim via `arr[i][j]` or `arr[i, j]`) | ✅ | ✅ | ⚠️ partial |
-| `record ... end` | ✅ | ✅ | ⚠️ partial |
+| `record ... end` | ✅ incl. method signatures (Delphi advanced records) | ✅ incl. record methods + named-type vars | ⚠️ partial |
 | `set of T` | ✅ | ✅ | ❌ |
 | `enum` | ✅ | ✅ | ❌ |
 | `pointer ^T` | ✅ | ✅ | ❌ |
@@ -92,6 +95,8 @@ The project is incrementally adding **Object Pascal** (Delphi/Lazarus) features:
 | `begin/end` block | ✅ | ✅ |
 | procedure call | ✅ | ✅ |
 | `record.field` / `obj.field` / `obj.Method()` access | ✅ | ✅ |
+| record methods (`rec.Method(...)`, `procedure TRec.M(...)` impl heads) | ✅ | ✅ (no record constructors / operators / `class` methods) |
+| record operator overloads (`class operator Add(...)` / `p1 + p2`) | ✅ | ✅ (Add/Subtract/Multiply/Divide/Equal/NotEqual/Less/Greater; no conversions, unary, `<=`/`>=`) |
 | `arr[i]` / `s[i]` indexing | ✅ | ✅ |
 | `try/except/finally` | ✅ | ✅ |
 | `raise` / bare `raise;` re-raise | ✅ | ✅ |
@@ -197,14 +202,14 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
                                                   + register allocator
                                                           │
                                                           ▼
-                                                  PPU cache (bincode)
+                                                  PPU cache (postcard)
                                                   for downstream units
 ```
 
 ## Module System
 
 - Units with `interface` and `implementation` sections
-- PPU (Precompiled Unit) files for caching (`bincode` serialization, `.ppu` extension)
+- PPU (Precompiled Unit) files for caching (`postcard` serialization, `.ppu` extension): **`pascal compile unit.pas` writes `<unit>.ppu`** into the output directory (`--no-ppu` suppresses); `pascal info file.ppu` inspects them. Legacy bincode-1 `.ppu` files fail to load with an error and must be recompiled. Note: `.ppu` files are produced but not yet *consumed* by program compilation — programs currently resolve `uses` units from source; PPU-first loading is tracked in TODO.md
 - Module dependency resolution via `loader.rs` (thread-safe) + `deps.rs`
 - Parallel compilation support via `rayon` (`parallel.rs`)
 - SHA-256-based cache invalidation (`incremental.rs`)
@@ -217,8 +222,8 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 
 | Category | Count | Status |
 |----------|-------|--------|
-| Library unit tests (`src/`, `#[cfg(test)]`) | 178 | ✅ All passing |
-| `run_example_tests` | 20 | ✅ All passing |
+| Library unit tests (`src/`, `#[cfg(test)]`) | 210 | ✅ All passing |
+| `run_example_tests` | 21 | ✅ All passing |
 | `run_interpreter_tests` | 38 | ✅ All passing |
 | `run_simple_compiler_tests` (parser) | 22 | ✅ All passing |
 | `run_compiler_tests` (codegen) | 13 | ✅ All passing |
@@ -238,6 +243,6 @@ Source (.pas) → Lexer (logos) → Parser (recursive descent) → AST
 | `proptest_lexer` | 2 | ✅ All passing |
 | `proptest_parser` | 2 | ✅ All passing |
 | Doctests (`cargo test --doc`) | 3 | ✅ All passing |
-| **Total** | **377** | **✅ All passing** |
+| **Total** | **427** | **✅ All passing** |
 
 Run with `cargo test`. Test counts are enforced across `README.md`, `ARCHITECTURE.md`, `SPEC.md`, `TODO.md`, and `MEMORY.md` by `tests/docs_sync.rs` — update all five docs and the `EXPECTED_*` constants in that file together when tests are added or removed.

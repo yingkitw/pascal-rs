@@ -36,7 +36,7 @@ pub fn spawn_pascal(args: &[String]) -> std::io::Result<Runner> {
     cmd.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
 
     // Don't tie the child's lifetime to a project directory that may move.
-    if let Some(dir) = std::env::current_dir().ok() {
+    if let Ok(dir) = std::env::current_dir() {
         cmd.current_dir(dir);
     }
 
@@ -46,6 +46,7 @@ pub fn spawn_pascal(args: &[String]) -> std::io::Result<Runner> {
     let stderr = child.stderr.take().expect("stderr piped");
     let (tx, rx) = channel::<RunEvent>();
 
+    let tx_stderr = tx.clone();
     thread::spawn(move || {
         for line in BufReader::new(stdout).lines() {
             match line {
@@ -69,7 +70,10 @@ pub fn spawn_pascal(args: &[String]) -> std::io::Result<Runner> {
         for line in BufReader::new(stderr).lines() {
             match line {
                 Ok(text) => {
-                    if tx.send(RunEvent::Line { text, stderr: true }).is_err() {
+                    if tx_stderr
+                        .send(RunEvent::Line { text, stderr: true })
+                        .is_err()
+                    {
                         return;
                     }
                 }
@@ -80,7 +84,7 @@ pub fn spawn_pascal(args: &[String]) -> std::io::Result<Runner> {
 
     // The Child stays in the Runner so the UI can kill()/poll() it; the
     // UI loop calls poll() each frame and drains rx for output lines.
-    Ok(Runner { child: child, rx })
+    Ok(Runner { child, rx })
 }
 
 impl Runner {

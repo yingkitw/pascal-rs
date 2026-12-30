@@ -96,10 +96,6 @@ enum Commands {
         #[arg(long)]
         no_ppu: bool,
 
-        /// Don't use existing PPU files
-        #[arg(long)]
-        no_cache: bool,
-
         /// Generate assembly code
         #[arg(short = 'S', long)]
         asm: bool,
@@ -375,7 +371,12 @@ fn main() -> Result<()> {
             threads,
             defines,
             target,
-            ..
+            no_ppu,
+            // Pre-existing silent no-ops (documented as a wiring gap, not fixed
+            // in this iteration): `-I` search paths and `--debug` are parsed
+            // but never consumed by the single-file compile path.
+            search_paths: _search_paths,
+            debug: _debug,
         } => compile_file(
             input,
             CompileOptions {
@@ -388,6 +389,7 @@ fn main() -> Result<()> {
                 threads,
                 defines,
                 target,
+                no_ppu,
             },
         ),
 
@@ -488,6 +490,7 @@ struct CompileOptions {
     threads: usize,
     defines: Vec<String>,
     target: String,
+    no_ppu: bool,
 }
 
 fn compile_file(input: PathBuf, opts: CompileOptions) -> Result<()> {
@@ -501,6 +504,7 @@ fn compile_file(input: PathBuf, opts: CompileOptions) -> Result<()> {
         threads,
         defines,
         target,
+        no_ppu,
     } = opts;
     if !input.exists() {
         eprintln!(
@@ -578,7 +582,12 @@ fn compile_file(input: PathBuf, opts: CompileOptions) -> Result<()> {
         println!("{} Defines: {:?}", "Info:".cyan().bold(), defines_set);
     }
 
-    // Parsing (lexer is created internally by parser)
+    // Parsing (lexer is created internally by parser).
+    // Unit files (`unit Foo;` headers) compile to `.ppu` cache artifacts;
+    // programs go through the full codegen pipeline.
+    if first_meaningful_word(&source).eq_ignore_ascii_case("unit") {
+        return compile_unit_file(&source, &output, no_ppu, verbose, quiet);
+    }
     let mut parser = pascal::parser::Parser::new(&source);
     let mut program = match parser.parse_program() {
         Ok(prog) => {
@@ -673,6 +682,104 @@ fn compile_file(input: PathBuf, opts: CompileOptions) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// First identifier-like word in `source`, skipping whitespace and Pascal
+/// comments (`//...`, `{...}`, `(*...*)`). Used to tell unit files
+/// (`unit Foo;`) from program files (`program Foo;`) before parsing, so
+/// comment banners at the top of a file don't break the classification.
+fn first_meaningful_word(source: &str) -> String {
+    let bytes = source.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b.is_ascii_whitespace() {
+            i += 1;
+        } else if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+        } else if b == b'{' {
+            while i < bytes.len() && bytes[i] != b'}' {
+                i += 1;
+            }
+            i += 1;
+        } else if b == b'(' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b')') {
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+        } else {
+            let start = i;
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            return source[start..i].to_string();
+        }
+    }
+    String::new()
+}
+
+/// Compile a unit file: parse it and emit a `.ppu` cache artifact into the
+/// output directory (FPC semantics — units produce `.ppu`, programs produce
+/// executables/assembly). Skipped by `--no-ppu`.
+fn compile_unit_file(
+    source: &str,
+    output: &std::path::Path,
+    no_ppu: bool,
+    verbose: bool,
+    quiet: bool,
+) -> Result<()> {
+    let mut parser = pascal::parser::Parser::new(source);
+    match parser.parse_unit() {
+        Ok(unit) => {
+            if verbose {
+                println!("{} Parsed unit '{}'", "Info:".cyan().bold(), unit.name);
+                println!("  Uses: {:?}", unit.uses);
+            }
+            if no_ppu {
+                if !quiet {
+                    println!(
+                        "{} PPU generation disabled (--no-ppu)",
+                        "Info:".cyan().bold()
+                    );
+                }
+                if !quiet {
+                    println!(
+                        "{} Compiled unit '{}' successfully",
+                        "Success:".green().bold(),
+                        unit.name
+                    );
+                }
+                return Ok(());
+            }
+
+            std::fs::create_dir_all(output)?;
+            let loader = pascal::loader::ModuleLoader::new();
+            let ppu_path = loader
+                .save_to_ppu(&unit, Some(output))
+                .map_err(|e| anyhow::anyhow!("{}", e))?;
+            if !quiet {
+                println!("{} Wrote {}", "Success:".green().bold(), ppu_path.display());
+                println!(
+                    "{} Compiled unit '{}' successfully",
+                    "Success:".green().bold(),
+                    unit.name
+                );
+            }
+            Ok(())
+        }
+        Err(e) => {
+            eprintln!("{} {}", "Parse error:".red().bold(), e);
+            if !parser.errors().is_empty() {
+                for err in parser.errors() {
+                    eprintln!("  {}", err);
+                }
+            }
+            std::process::exit(1);
+        }
+    }
 }
 
 fn run_file(
@@ -1297,7 +1404,9 @@ fn run_mcp_server() -> Result<()> {
 fn run_gui(_file: Option<PathBuf>) -> Result<()> {
     #[cfg(feature = "gui")]
     {
-        pascal::gui::run(_file)?;
+        // eframe::Error holds non-Send window-creation payloads; convert to a
+        // plain message before letting `?` turn it into anyhow.
+        pascal::gui::run(_file).map_err(|e| anyhow::anyhow!("GUI failed: {e}"))?;
         Ok(())
     }
     #[cfg(not(feature = "gui"))]

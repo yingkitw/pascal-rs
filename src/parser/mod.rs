@@ -2,6 +2,10 @@
 //! Supports full Pascal language with error recovery
 
 mod decl;
+mod decl_classes;
+mod decl_procs;
+mod decl_types;
+mod decl_units;
 mod expression;
 mod statement;
 

@@ -3,12 +3,14 @@
 
 mod canvas;
 mod codegen;
+mod dfm;
 mod inspector;
 mod model;
 mod preview;
 
 pub use canvas::{show_canvas, show_palette};
-pub use codegen::{generate_dfm, generate_unit};
+pub use codegen::{generate_dfm, generate_runnable_program, generate_unit};
+pub use dfm::{DfmError, parse_dfm};
 pub use inspector::show_inspector;
 pub use model::{Control, ControlKind, FormModel, PropKind, PropSpec, PropValue, props_for};
 pub use preview::{PreviewState, show_preview};
@@ -35,16 +37,16 @@ pub fn show_designer(
 
     ui.horizontal(|ui| {
         // Left: component palette.
-        egui::SidePanel::left("palette")
+        egui::Panel::left("palette")
             .resizable(false)
-            .exact_width(110.0)
+            .exact_size(110.0)
             .frame(egui::Frame::NONE)
-            .show_inside(ui, |ui| {
+            .show(ui, |ui| {
                 show_palette(ui, placing);
             });
 
         // Center: canvas.
-        egui::CentralPanel::default().show_inside(ui, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             ui.add_space(2.0);
             if let Some(kind) = *placing {
                 ui.label(
@@ -57,19 +59,19 @@ pub fn show_designer(
                 );
             }
             let result = show_canvas(ui, form, sel, *placing);
-            if let Some((x, y)) = result.place_at {
-                if let Some(kind) = *placing {
-                    out.place = Some((kind, x, y));
-                }
+            if let Some((x, y)) = result.place_at
+                && let Some(kind) = *placing
+            {
+                out.place = Some((kind, x, y));
             }
             out.open_handler = result.open_handler;
         });
 
         // Right: object inspector.
-        egui::SidePanel::right("inspector")
+        egui::Panel::right("inspector")
             .resizable(true)
-            .default_width(230.0)
-            .show_inside(ui, |ui| {
+            .default_size(230.0)
+            .show(ui, |ui| {
                 show_inspector(ui, form, *sel, name_buf);
             });
     });

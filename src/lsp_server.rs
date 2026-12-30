@@ -12,7 +12,6 @@ use tower_lsp::{Client, LanguageServer, LspService, Server};
 
 struct Document {
     text: String,
-    version: i32,
 }
 
 pub struct PascalLanguageServer {
@@ -101,21 +100,16 @@ impl LanguageServer for PascalLanguageServer {
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
         let uri = params.text_document.uri.clone();
         let text = params.text_document.text.clone();
-        let version = params.text_document.version;
 
-        self.documents.write().await.insert(
-            uri.clone(),
-            Document {
-                text: text.clone(),
-                version,
-            },
-        );
+        self.documents
+            .write()
+            .await
+            .insert(uri.clone(), Document { text: text.clone() });
         self.publish_diagnostics(uri, &text).await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
         let uri = params.text_document.uri.clone();
-        let version = params.text_document.version;
 
         let text = params
             .content_changes
@@ -124,13 +118,10 @@ impl LanguageServer for PascalLanguageServer {
             .map(|c| c.text)
             .unwrap_or_default();
 
-        self.documents.write().await.insert(
-            uri.clone(),
-            Document {
-                text: text.clone(),
-                version,
-            },
-        );
+        self.documents
+            .write()
+            .await
+            .insert(uri.clone(), Document { text: text.clone() });
         self.publish_diagnostics(uri, &text).await;
     }
 

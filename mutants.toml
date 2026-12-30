@@ -1,0 +1,28 @@
+# Mutation testing harness — `cargo mutants` (v27+)
+#
+# Usage:
+#   cargo mutants --file src/constant_eval.rs   # scoped run (recommended)
+#   cargo mutants                                # full run — very slow (~23s suite per mutant)
+#
+# Results land in `mutants.out/` (gitignored). See docs/TESTING.md § Mutation testing.
+#
+# The default build has no lsp/mcp/gui features, so code behind those features
+# is compiled out of the test binary: mutants there would never be "caught" by
+# a failing test and would pollute results as bogus timeouts. Display-dependent
+# and benchmark/profiling modules are excluded for the same reason. Main.rs is
+# clap dispatch wiring, not logic worth mutating.
+
+timeout_secs = 120
+minimum_test_timeout = 5
+
+exclude_globs = [
+    "src/main.rs",
+    "src/gui/*",
+    "src/lsp_server.rs",
+    "src/mcp_server.rs",
+    "src/wasm.rs",
+    "src/profile.rs",
+    "src/simd.rs",
+    "src/bench.rs",
+    "src/repl.rs",
+]

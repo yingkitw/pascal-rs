@@ -170,9 +170,12 @@ fn edit_prop(
         }
         PropKind::Color => {
             let mut color = parse_hex(&value.to_text());
-            if ui
-                .add(egui::color_picker::color_edit_button_srgba(&mut color))
-                .changed()
+            if egui::color_picker::color_edit_button_srgba(
+                ui,
+                &mut color,
+                egui::color_picker::Alpha::OnlyBlend,
+            )
+            .changed()
             {
                 form.controls[i].set_prop(
                     name,

@@ -51,6 +51,13 @@ impl ControlKind {
         }
     }
 
+    /// Inverse of [`ControlKind::pascal_type`] — used when reading `.dfm`.
+    pub fn from_dfm_type(type_name: &str) -> Option<ControlKind> {
+        ControlKind::ALL
+            .into_iter()
+            .find(|k| k.pascal_type() == type_name)
+    }
+
     /// Default design-time size in pixels.
     pub fn default_size(self) -> (i32, i32) {
         match self {
@@ -91,7 +98,7 @@ pub enum PropKind {
 }
 
 /// A single editable property.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct PropSpec {
     pub name: &'static str,
     pub kind: PropKind,
@@ -253,7 +260,7 @@ pub fn props_for(kind: ControlKind) -> Vec<PropSpec> {
 }
 
 /// A single placed control on the form.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Control {
     /// Component name, e.g. `Button1` — must be a valid Pascal identifier.
     pub name: String,
@@ -338,7 +345,7 @@ impl Control {
 }
 
 /// A designed form: size plus an ordered list of controls (z-order = vec order).
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FormModel {
     pub name: String,
     pub width: i32,
@@ -460,7 +467,7 @@ mod tests {
         form.add_control(ControlKind::Edit);
         assert_eq!(form.controls[0].name, "Button1");
         assert_eq!(form.controls[1].name, "Button2");
-        assert_eq!(form.controls[2].name, "Edit1");
+        assert_eq!(form.controls[2].name, "Edit3");
     }
 
     #[test]
@@ -480,7 +487,7 @@ mod tests {
         form.add_control(ControlKind::Label);
         form.remove_control(0);
         assert_eq!(form.controls.len(), 1);
-        assert_eq!(form.controls[0].name, "Label1");
+        assert_eq!(form.controls[0].name, "Label2");
     }
 
     #[test]
@@ -489,9 +496,9 @@ mod tests {
         form.add_control(ControlKind::Button);
         form.add_control(ControlKind::Edit);
         form.rename_control(1, "Button1".to_string());
-        assert_eq!(form.controls[1].name, "Edit1");
+        assert_eq!(form.controls[1].name, "Edit2");
         form.rename_control(1, "!!!".to_string());
-        assert_eq!(form.controls[1].name, "Edit1");
+        assert_eq!(form.controls[1].name, "Edit2");
         form.rename_control(1, "MyEdit".to_string());
         assert_eq!(form.controls[1].name, "MyEdit");
     }

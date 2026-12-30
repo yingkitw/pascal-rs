@@ -709,3 +709,293 @@ end.
     let interp = run_source(src);
     assert_eq!(interp.get_variable_value("s"), Some(Value::Integer(150)));
 }
+
+// ========== Records with methods (Delphi advanced records) ==========
+
+#[test]
+fn test_record_method_procedure_write_back() {
+    let src = r#"
+program RecProc;
+type
+  TPoint = record
+    x, y: integer;
+    procedure Init(ax, ay: integer);
+    procedure ScaleBy(f: integer);
+  end;
+procedure TPoint.Init(ax, ay: integer);
+begin
+  x := ax;
+  y := ay;
+end;
+procedure TPoint.ScaleBy(f: integer);
+begin
+  x := x * f;
+  y := y * f;
+end;
+var
+  p: TPoint;
+  px: integer;
+begin
+  p.Init(3, 4);
+  p.ScaleBy(5);
+  px := p.x + p.y;
+end.
+"#;
+    let interp = run_source(src);
+    // Records are value types: mutations must survive the call (write-back).
+    assert_eq!(interp.get_variable_value("px"), Some(Value::Integer(35)));
+}
+
+#[test]
+fn test_record_method_function_result() {
+    let src = r#"
+program RecFunc;
+type
+  TPoint = record
+    x, y: integer;
+    procedure Init(ax, ay: integer);
+    function Sum: integer;
+  end;
+procedure TPoint.Init(ax, ay: integer);
+begin
+  x := ax;
+  y := ay;
+end;
+function TPoint.Sum: integer;
+begin
+  Sum := x + y;
+end;
+var
+  p: TPoint;
+  a: integer;
+  b: integer;
+begin
+  p.Init(3, 4);
+  a := p.Sum;
+  b := p.Sum();
+end.
+"#;
+    let interp = run_source(src);
+    // Parameterless calls work both bare (Variable) and parenthesized (call).
+    assert_eq!(interp.get_variable_value("a"), Some(Value::Integer(7)));
+    assert_eq!(interp.get_variable_value("b"), Some(Value::Integer(7)));
+}
+
+#[test]
+fn test_record_method_returning_record() {
+    let src = r#"
+program RecOfRec;
+type
+  TPoint = record
+    x, y: integer;
+    procedure Init(ax, ay: integer);
+    function Doubled: TPoint;
+  end;
+procedure TPoint.Init(ax, ay: integer);
+begin
+  x := ax;
+  y := ay;
+end;
+function TPoint.Doubled: TPoint;
+var
+  r: TPoint;
+begin
+  r.Init(x * 2, y * 2);
+  Doubled := r;
+end;
+var
+  p: TPoint;
+  q: TPoint;
+  total: integer;
+begin
+  p.Init(3, 4);
+  q := p.Doubled;
+  total := q.x + q.y;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("total"), Some(Value::Integer(14)));
+}
+
+#[test]
+fn test_named_record_type_var_is_a_record() {
+    // Regression: `var p: TPoint` used to default to Integer(0) because the
+    // parser stamps Type::Alias with a dummy target and nothing resolved the
+    // named type — field writes were silently lost.
+    let src = r#"
+program NamedRec;
+type
+  TPlain = record
+    a, b: integer;
+  end;
+var
+  p: TPlain;
+  s: integer;
+begin
+  p.a := 7;
+  p.b := 8;
+  s := p.a + p.b;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("s"), Some(Value::Integer(15)));
+    let Some(Value::Record {
+        fields, type_name, ..
+    }) = interp.get_variable_value("p")
+    else {
+        panic!("p should hold a record value");
+    };
+    assert_eq!(type_name.as_deref(), Some("TPlain"));
+    assert_eq!(fields.get("a"), Some(&Value::Integer(7)));
+    assert_eq!(fields.get("b"), Some(&Value::Integer(8)));
+}
+
+#[test]
+fn test_record_method_self_and_method_calls() {
+    let src = r#"
+program RecSelf;
+type
+  TRect = record
+    w, h: integer;
+    procedure Init(aw, ah: integer);
+    function Area: integer;
+    function TwiceArea: integer;
+  end;
+procedure TRect.Init(aw, ah: integer);
+begin
+  self.w := aw;
+  h := ah;
+end;
+function TRect.Area: integer;
+begin
+  Area := w * h;
+end;
+function TRect.TwiceArea: integer;
+begin
+  TwiceArea := 2 * self.Area;
+end;
+var
+  r: TRect;
+  area: integer;
+  twice: integer;
+begin
+  r.Init(3, 4);
+  area := r.Area;
+  twice := r.TwiceArea;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("area"), Some(Value::Integer(12)));
+    assert_eq!(interp.get_variable_value("twice"), Some(Value::Integer(24)));
+}
+
+// ========== Operator overloading (Delphi advanced records) ==========
+
+const OP_OVERLOAD_POINT: &str = r#"
+type
+  TPoint = record
+    x, y: integer;
+    procedure Init(ax, ay: integer);
+    class operator Add(a, b: TPoint): TPoint;
+    class operator Subtract(a, b: TPoint): TPoint;
+    class operator Equal(a, b: TPoint): boolean;
+  end;
+procedure TPoint.Init(ax, ay: integer);
+begin
+  x := ax;
+  y := ay;
+end;
+class operator TPoint.Add(a, b: TPoint): TPoint;
+var
+  r: TPoint;
+begin
+  r.Init(a.x + b.x, a.y + b.y);
+  Add := r;
+end;
+class operator TPoint.Subtract(a, b: TPoint): TPoint;
+var
+  r: TPoint;
+begin
+  r.Init(a.x - b.x, a.y - b.y);
+  Subtract := r;
+end;
+class operator TPoint.Equal(a, b: TPoint): boolean;
+begin
+  Equal := (a.x = b.x) and (a.y = b.y);
+end;
+"#;
+
+#[test]
+fn test_operator_overload_symbol_dispatch() {
+    let src = format!(
+        "program OpAdd;\n{OP_OVERLOAD_POINT}\nvar\n  p1, p2, p3: TPoint;\n  sx, sy: integer;\nbegin\n  p1.Init(1, 2);\n  p2.Init(10, 20);\n  p3 := p1 + p2;\n  sx := p3.x;\n  sy := p3.y;\nend."
+    );
+    let interp = run_source(&src);
+    assert_eq!(interp.get_variable_value("sx"), Some(Value::Integer(11)));
+    assert_eq!(interp.get_variable_value("sy"), Some(Value::Integer(22)));
+}
+
+#[test]
+fn test_operator_overload_subtract_and_chain() {
+    let src = format!(
+        "program OpSub;\n{OP_OVERLOAD_POINT}\nvar\n  p1, p2, p3: TPoint;\n  sx: integer;\nbegin\n  p1.Init(10, 20);\n  p2.Init(3, 5);\n  p3 := (p1 - p2) + p2;\n  sx := p3.x;\nend."
+    );
+    let interp = run_source(&src);
+    assert_eq!(interp.get_variable_value("sx"), Some(Value::Integer(10)));
+}
+
+#[test]
+fn test_operator_overload_equal() {
+    let src = format!(
+        "program OpEq;\n{OP_OVERLOAD_POINT}\nvar\n  p1, p2: TPoint;\n  same: boolean;\nbegin\n  p1.Init(1, 2);\n  p2.Init(1, 2);\n  same := p1 = p2;\nend."
+    );
+    let interp = run_source(&src);
+    assert_eq!(
+        interp.get_variable_value("same"),
+        Some(Value::Boolean(true))
+    );
+}
+
+#[test]
+fn test_operator_overload_bare_qualified_call() {
+    let src = format!(
+        "program OpCall;\n{OP_OVERLOAD_POINT}\nvar\n  p1, p2, p3: TPoint;\n  sx: integer;\nbegin\n  p1.Init(1, 1);\n  p2.Init(2, 2);\n  p3 := TPoint.Add(p1, p2);\n  sx := p3.x;\nend."
+    );
+    let interp = run_source(&src);
+    assert_eq!(interp.get_variable_value("sx"), Some(Value::Integer(3)));
+}
+
+#[test]
+fn test_operator_overload_case_insensitive_type_ref() {
+    // Var site spells the type differently from the declaration; the canonical
+    // type-name stamp must keep the overload key matching.
+    let src = r#"
+program OpCase;
+type
+  TPoint = record
+    x, y: integer;
+    class operator Add(a, b: tpoint): tpoint;
+  end;
+class operator TPoint.Add(a, b: tpoint): tpoint;
+var
+  r: tpoint;
+begin
+  r.x := a.x + b.x;
+  r.y := a.y + b.y;
+  Add := r;
+end;
+var
+  p1, p2, p3: tpoint;
+  sx: integer;
+begin
+  p1.x := 5;
+  p1.y := 0;
+  p2.x := 6;
+  p2.y := 0;
+  p3 := p1 + p2;
+  sx := p3.x;
+end.
+"#;
+    let interp = run_source(src);
+    assert_eq!(interp.get_variable_value("sx"), Some(Value::Integer(11)));
+}

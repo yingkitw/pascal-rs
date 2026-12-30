@@ -299,12 +299,17 @@ pub fn substitute_type_params(typ: &Type, mapping: &HashMap<String, Type>) -> Ty
             element_type: Box::new(substitute_type_params(element_type, mapping)),
             range: *range,
         },
-        Type::Record { fields, is_packed } => Type::Record {
+        Type::Record {
+            fields,
+            is_packed,
+            methods,
+        } => Type::Record {
             fields: fields
                 .iter()
                 .map(|(k, v)| (k.clone(), Box::new(substitute_type_params(v, mapping))))
                 .collect(),
             is_packed: *is_packed,
+            methods: methods.clone(),
         },
         Type::Set { base_type } => Type::Set {
             base_type: Box::new(substitute_type_params(base_type, mapping)),
@@ -366,6 +371,25 @@ impl OverloadableOperator {
             "<>" => Some(Self::NotEqual),
             "<" => Some(Self::Less),
             ">" => Some(Self::Greater),
+            _ => None,
+        }
+    }
+
+    /// Convert from a Delphi `class operator <Word>` name
+    /// (`Add`, `Subtract`, `Multiply`, `Divide`, `Equal`, `NotEqual`,
+    /// `Less`, `Greater`). Case-insensitive. Conversions (`Implicit`,
+    /// `Explicit`), unary (`Negative`, `Positive`, `Inc`, `Dec`) and shift
+    /// operators are not supported.
+    pub fn from_operator_word(word: &str) -> Option<Self> {
+        match word.to_lowercase().as_str() {
+            "add" => Some(Self::Add),
+            "subtract" => Some(Self::Subtract),
+            "multiply" => Some(Self::Multiply),
+            "divide" => Some(Self::Divide),
+            "equal" => Some(Self::Equal),
+            "notequal" => Some(Self::NotEqual),
+            "less" => Some(Self::Less),
+            "greater" => Some(Self::Greater),
             _ => None,
         }
     }

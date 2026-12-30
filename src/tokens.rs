@@ -374,6 +374,13 @@ pub enum Token {
     #[regex(r"\{[^}]*\}")]
     BlockComment,
 
+    /// Pascal's third comment form: `(* ... *)`. Note the body pattern
+    /// `([^*]|\*[^)])*` matches any content whose `*` is not immediately
+    /// followed by `)`, so comments containing `)` and lone `*` work — the
+    /// naive `\(\*[^)]*\*\)` would truncate on embedded `)`.
+    #[regex(r"\(\*([^*]|\*[^)])*\*\)")]
+    ParenStarComment,
+
     #[regex(r"[ \t\r\n]+")]
     Whitespace,
 }

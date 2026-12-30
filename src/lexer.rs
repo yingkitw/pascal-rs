@@ -94,7 +94,10 @@ impl<'a> Lexer<'a> {
                     let span = self.inner.span();
                     match token {
                         // Skip whitespace and comments
-                        Token::Whitespace | Token::LineComment | Token::BlockComment => continue,
+                        Token::Whitespace
+                        | Token::LineComment
+                        | Token::BlockComment
+                        | Token::ParenStarComment => continue,
                         // Handle other tokens
                         _ => return Some(Ok((span.start, token, span.end))),
                     }
@@ -121,7 +124,10 @@ impl<'a> Lexer<'a> {
                 Ok(token) => {
                     if !matches!(
                         token,
-                        Token::Whitespace | Token::LineComment | Token::BlockComment
+                        Token::Whitespace
+                            | Token::LineComment
+                            | Token::BlockComment
+                            | Token::ParenStarComment
                     ) {
                         let span = clone.span();
                         // Store the token and its position
@@ -257,3 +263,50 @@ mod tests {
     }
 }
 */
+
+#[cfg(test)]
+mod paren_star_comment_tests {
+    use super::*;
+
+    fn collect_tokens(source: &str) -> Vec<Token> {
+        let mut lexer = Lexer::new(source);
+        let mut tokens = Vec::new();
+        while let Some(Ok((_, tok, _))) = lexer.next_token() {
+            tokens.push(tok);
+        }
+        tokens
+    }
+
+    #[test]
+    fn test_paren_star_comment_skipped() {
+        let tokens = collect_tokens("begin (* a (b) * c *) end");
+        assert_eq!(tokens, vec![Token::Begin, Token::End]);
+    }
+
+    #[test]
+    fn test_paren_star_comment_banner_before_code() {
+        // A comment banner before the first token must not break parsing.
+        let tokens = collect_tokens("(* banner *) program P;");
+        assert_eq!(
+            tokens,
+            vec![
+                Token::Program,
+                Token::Identifier("P".into()),
+                Token::Semicolon
+            ]
+        );
+    }
+
+    #[test]
+    fn test_unterminated_paren_star_comment_yields_no_tokens() {
+        // An unterminated `(*` runs to EOF; nothing but prior tokens survives.
+        let tokens = collect_tokens("begin (* never closed");
+        assert_eq!(tokens, vec![Token::Begin]);
+    }
+
+    #[test]
+    fn test_all_three_comment_forms_skipped() {
+        let tokens = collect_tokens("// line\n{ brace } (* paren-star *) x");
+        assert_eq!(tokens, vec![Token::Identifier("x".into())]);
+    }
+}

@@ -57,7 +57,7 @@ pub fn show_canvas(
             let (form_rect, bg) = ui.allocate_exact_size(size, Sense::click());
 
             if bg.clicked() {
-                if let Some(kind) = placing {
+                if let Some(_kind) = placing {
                     if let Some(p) = ui.input(|i| i.pointer.hover_pos()) {
                         out.place_at = Some((
                             (p.x - form_rect.min.x) as i32,
@@ -77,7 +77,7 @@ pub fn show_canvas(
                 }
                 let control = form.controls[i].clone();
                 let rect = control_rect(form_rect, &control);
-                let id = ui.id().with(("ctrl", i));
+                let id = ui.scope_id().with(("ctrl", i));
                 let resp = ui.interact(rect, id, Sense::click_and_drag());
 
                 if resp.clicked() {
@@ -232,12 +232,12 @@ fn paint_control(ui: &egui::Ui, rect: Rect, c: &Control, _selected: bool) {
         ControlKind::Button => {
             p.rect_filled(
                 rect,
-                CornerRadius::new(3.0),
+                CornerRadius::same(3),
                 CONTROL_BG.gamma_multiply(alpha as f32 / 255.0),
             );
             p.rect_stroke(
                 rect,
-                CornerRadius::new(3.0),
+                CornerRadius::same(3),
                 Stroke::new(1.0, CONTROL_BORDER),
                 StrokeKind::Inside,
             );
@@ -279,17 +279,20 @@ fn paint_control(ui: &egui::Ui, rect: Rect, c: &Control, _selected: bool) {
                 rect.min + Vec2::new(2.0, (rect.height() - 12.0) * 0.5),
                 Vec2::splat(12.0),
             );
-            p.rect_filled(box_rect, CornerRadius::new(2.0), FIELD_BG);
+            p.rect_filled(box_rect, CornerRadius::same(2), FIELD_BG);
             p.rect_stroke(
                 box_rect,
-                CornerRadius::new(2.0),
+                CornerRadius::same(2),
                 Stroke::new(1.0, CONTROL_BORDER),
                 StrokeKind::Inside,
             );
             if c.bool_prop("Checked") {
                 p.line_segment(
+                    [box_rect.left_top() + Vec2::new(2.5, 6.0), box_rect.center()],
+                    Stroke::new(2.0, Color32::from_rgb(0, 90, 200)),
+                );
+                p.line_segment(
                     [
-                        box_rect.left_top() + Vec2::new(2.5, 6.0),
                         box_rect.center(),
                         box_rect.right_bottom() - Vec2::new(2.5, 2.5),
                     ],
@@ -330,11 +333,11 @@ fn paint_control(ui: &egui::Ui, rect: Rect, c: &Control, _selected: bool) {
                 let ax = rect.right() - 14.0;
                 let ay = rect.center().y;
                 p.line_segment(
-                    [
-                        Pos2::new(ax - 4.0, ay - 2.0),
-                        Pos2::new(ax, ay + 2.0),
-                        Pos2::new(ax + 4.0, ay - 2.0),
-                    ],
+                    [Pos2::new(ax - 4.0, ay - 2.0), Pos2::new(ax, ay + 2.0)],
+                    Stroke::new(1.2, TEXT_COLOR),
+                );
+                p.line_segment(
+                    [Pos2::new(ax, ay + 2.0), Pos2::new(ax + 4.0, ay - 2.0)],
                     Stroke::new(1.2, TEXT_COLOR),
                 );
             }

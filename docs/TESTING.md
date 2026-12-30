@@ -101,6 +101,28 @@ cargo install cargo-llvm-cov
 cargo llvm-cov --html --open
 ```
 
+## Mutation testing
+
+`cargo-mutants` measures test quality by mutating source logic and checking whether the suite catches it — the complement of coverage (coverage says code *runs*; mutation testing says tests *assert* on it).
+
+The repo ships a scoped `mutants.toml` (excludes clap dispatch, GUI/LSP/MCP code that is compiled out of the default test build, and WASM/SIMD/bench/profiler scaffolding). Results land in `mutants.out/` (gitignored).
+
+```bash
+cargo install cargo-mutants
+cargo mutants --file src/constant_eval.rs   # scoped run — preferred
+cargo mutants                                # full run — very slow (~25s suite per mutant)
+```
+
+Each mutant rebuilds and reruns the test suite, so a full run takes hours; scope with `--file` (repeatable) to the module you changed or audited. Interpretation:
+
+- **Caught** — a test failed under the mutant (good: the suite asserts on that logic)
+- **Missed** — all tests still passed (gap: add a targeted inline test)
+- **Timeout / unviable** — mutant hung or didn't compile (usually equivalent mutants or missing test wiring; inspect the log in `mutants.out/log/`)
+
+Baseline (2026-12-28, `cargo mutants --file src/constant_eval.rs`, interrupted at 68/187 mutants): **7 caught / 59 missed (~11% kill rate)**. The file's tests only exercised `+` on integers and literal pass-through. Fix: table-driven inline tests added the same day covering every operator, guard, mixed-type arm, unary op, and error path — 3 → 23 inline tests in the file. A post-fix re-run is pending (do it locally as periodic verification — see the anti-pattern in `MEMORY.md` §11 about unbounded runs).
+
+Use mutation results to target *new tests*, not to force refactors (see Mature Module Policy in `AGENTS.md`).
+
 ## See also
 
 - `AGENTS.md` — CRAP score + coverage guidance for risk-aware changes

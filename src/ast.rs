@@ -100,6 +100,12 @@ pub enum Type {
     Record {
         fields: HashMap<String, Box<Type>>,
         is_packed: bool,
+        /// Method signatures declared in the record body (Delphi advanced records).
+        /// The parser stores signatures only — method bodies live in qualified
+        /// implementation heads (`procedure TPoint.Init(...);`) that the
+        /// interpreter resolves through the function registry at dispatch time.
+        #[serde(default)]
+        methods: Vec<MethodDecl>,
     },
     Enum {
         values: Vec<String>,
